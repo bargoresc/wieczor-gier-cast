@@ -15,7 +15,7 @@
  *  draw  {action:seg|segs|sync|clear|undo, ...} — rysunek kalamburów
  *          sync może przyjść w częściach {part, parts, strokes}
  *          (limit rozmiaru wiadomości Cast), składamy je tutaj
- *  sound {sound:1..5}      — dźwięk gry odtwarzany na TV
+ *  sound {sound:1..8}      — dźwięk gry odtwarzany na TV
  *  ping / pong, bye        — podtrzymanie / rozłączenie
  *
  * Logika protokołu (createState/applyMessage/toneSample) jest czysta
@@ -178,7 +178,7 @@ function applyMessage(st, raw) {
       return null;
     case 'sound': {
       var n = (typeof msg.sound === 'number') ? (msg.sound | 0) : 0;
-      if (n >= 1 && n <= 7) {
+      if (n >= 1 && n <= 8) {
         st.sounds++;
         st.lastSound = n;
         var vol = (typeof msg.volume === 'number')
@@ -320,7 +320,7 @@ var ERROR_SOUND_B64 =
   'jaLCQQR1AAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV' +
   'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV' +
   'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
-var SOUND_DURATIONS = { 1: 0.55, 2: 0.99, 3: 0.35, 4: 0.5, 5: 3.75, 7: 3.75 };
+var SOUND_DURATIONS = { 1: 0.55, 2: 0.99, 3: 0.35, 4: 0.5, 5: 3.75, 7: 3.75, 8: 2.9 };
 
 function hashNoise(n){var v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v);}
 function smoothNoise(t,freq){
@@ -367,6 +367,25 @@ function toneSample(type, t) {
   } else if (type === 3) { // SIGNAL
     var env3 = Math.min(1.0, t * 60.0) * Math.exp(-t * 7.0);
     v = env3 * 0.6 * Math.sin(2 * Math.PI * 1318.5 * t);
+  } else if (type === 8) { // DRAW — losowanie gracza (7.5)
+    var at = 0;
+    for (var step = 0; step < 17; step++) {
+      var local = t - at;
+      if (local >= 0 && local < 0.09) {
+        var freq = 1500 + step * 45;
+        var env = Math.exp(-local * 55.0);
+        v += 0.5 * env * Math.sin(2 * Math.PI * freq * local);
+        v += 0.18 * env * (hashNoise(step * 977 + Math.floor(local * 44100)) * 2 - 1);
+      }
+      at += (60 + step * 10) / 1000;
+    }
+    var fin = t - at;
+    if (fin >= 0) {
+      var fenv = Math.min(1.0, fin * 80.0) * Math.exp(-fin * 6.0);
+      v += fenv * (0.34 * Math.sin(2 * Math.PI * 1046.5 * fin)
+                 + 0.26 * Math.sin(2 * Math.PI * 1318.5 * fin)
+                 + 0.22 * Math.sin(2 * Math.PI * 1568.0 * fin));
+    }
   } else if (type === 4) { // BUZZER — grzybek
     var f4 = t < 0.09 ? 880.0 : 1318.5;
     var env4 = Math.min(1.0, t * 80.0) * Math.exp(-t * 5.0);
@@ -702,297 +721,105 @@ function duelInfoHtml(d, teams) {
     '<div class="bottom' + (stage >= 1 ? ' win' : '') + '">' +
     bottom + '</div>';
 }
-/* The Floor (7.4): podloga 4x4, pojedynek z zegarami.
-   Haslo slowne nigdy tu nie trafia - tylko emoji. */
-function floorGridHtml(d, mini) {
-  var cells = Array.isArray(d.cells) ? d.cells : [];
-  var h = '<div class="' + (mini ? 'mini' : 'grid') + '">';
-  for (var i = 0; i < cells.length; i++) {
-    var c = cells[i] || {};
-    h += '<div class="cell o' + (c.owner | 0) +
-      ((c.attackable || (i === d.targetCell && d.phase !== 'CHOOSE'))
-        ? ' atk' : '') + '"><div class="em">' + esc(c.emoji) +
-      '</div><div class="nm">' + esc(c.name) + '</div></div>';
+/* The Floor (7.5): 4 graczy kazdy przeciw kazdemu, losowanie,
+   pojedynek z obrazkiem hasla (ksztalty SVG, bez slowa). */
+var FLOOR_COLORS=['#3b82f6','#f97316','#22c55e','#a855f7'];
+function floorPlayer(s,p){return (s.players||[])[p]||{name:'Gracz '+(p+1),avatar:'',cells:0,alive:true};}
+function floorPlayersBar(s,highlight){
+  var html='<div class="players">';
+  for(var p=0;p<4;p++){
+    var pl=floorPlayer(s,p);
+    html+='<div class="ppill'+(p===highlight?' active':'')+(pl.alive?'':' out')+'" style="border-color:'+(p===highlight?'#fbbf24':FLOOR_COLORS[p])+'">'
+      +'<div class="av" style="box-shadow:inset 0 0 0 .45vh '+FLOOR_COLORS[p]+'">'+esc(pl.avatar||'')+'</div>'
+      +'<div><div class="nm">'+esc(pl.name)+(pl.alive?'':' ✕')+'</div>'
+      +'<div class="ct">'+(pl.cells||0)+' pól</div></div></div>';
   }
-  return h + '</div>';
+  return html+'</div>';
 }
-function floorHtml(d, teams) {
-  if (d.phase === 'SETUP') {
-    return '<div id="wait" style="display:block"><div class="logo">' +
-      'The Floor</div><div><span class="mode">Podłoga 4×4</span>' +
-      '</div><div class="card"><div class="s1"><span class="dot">' +
-      '</span><span>Czekamy na rozpoczęcie gry</span></div>' +
-      '<div class="s2">Ustaw drużyny na tablecie i naciśnij Start' +
-      '</div></div></div>' + floorGridHtml(d, true);
-  }
-  if (d.phase === 'DUEL') {
-    var clocks = Array.isArray(d.clocks) ? d.clocks : [0, 0];
-    var players = Array.isArray(d.duelPlayers) ? d.duelPlayers : ['', ''];
-    var cards = '';
-    for (var t = 0; t < 2; t++) {
-      cards += '<div class="pcard t' + t +
-        (d.answeringTeam === t ? ' active' : '') +
-        '"><div class="who">' + esc(players[t] || '') +
-        '</div><div class="tm">' + avatarHtml(teams[t], t, 'sm') +
-        ' ' + esc(teamLabel(teams[t])) +
-        '</div><div class="clock' + (clocks[t] <= 10 ? ' low' : '') +
-        '">⏱ ' + (clocks[t] | 0) + ' s</div></div>';
-      if (t === 0) {
-        var cat = (Array.isArray(d.cells) && d.cells[d.targetCell])
-          ? d.cells[d.targetCell].name : '';
-        cards += '<div class="word"><div class="em">' +
-          esc(d.emoji || '') + '</div><div class="cat">' + esc(cat) +
-          '</div>' + (d.lastWord
-            ? '<div class="last ' + (d.lastWordGood ? 'good' : 'bad') +
-              '">' + (d.lastWordGood ? '✓ ' : '✕ ') +
-              esc(d.lastWord) + '</div>' : '') + '</div>';
-      }
-    }
-    return '<div class="duel">' + cards + '</div>' +
-      floorGridHtml(d, true);
-  }
-  return floorGridHtml(d, false);
+function floorGrid(s,cls){
+  var html='<div class="'+cls+'">';
+  (s.cells||[]).forEach(function(cell,i){
+    var target=i===s.targetCell&&s.phase!=='CHOOSE'&&s.phase!=='DRAW';
+    var owner=cell.owner||0;
+    var pl=floorPlayer(s,owner);
+    html+='<div class="cell o'+owner+((cell.attackable||target)?' atk':'')+'">'
+      +'<div class="em">'+esc(cell.emoji||'')+'</div>'
+      +'<div class="nm">'+esc(cell.name||'')+'</div>'
+      +'<div class="ow">'+esc(pl.avatar||'')+' '+esc(pl.name)+'</div></div>';
+  });
+  return html+'</div>';
 }
-function renderBoard(d) {
-  fxSetMode(d.mode);
-  var isFloor = d.game === 'floor';
-  var teams = Array.isArray(d.teams) ? d.teams : [{}, {}];
-  document.getElementById('team0').innerHTML = teamHtml(teams[0], 0);
-  document.getElementById('team1').innerHTML = teamHtml(teams[1], 1);
-  function active(t) {
-    return (isFloor && ((d.phase === 'CHOOSE' && d.turnTeam === t) ||
-        (d.phase === 'DUEL' && d.answeringTeam === t))) ||
-      (d.phase === 'PLAY' && d.activeTeam === t) ||
-      (d.phase === 'STEAL' && d.activeTeam === 1 - t) ||
-      (d.phase === 'DUEL' && d.duelAnsweringTeam === t);
+/* Ksztalty obrazka FloorArt -> SVG (plotno 640x480). Kolor
+   #RRGGBBAA: alfa na koncu -> fill + fill-opacity. */
+function artColor(c){
+  if(c&&c.length===9){
+    var a=parseInt(c.substring(7,9),16)/255;
+    return 'fill="'+c.substring(0,7)+'" fill-opacity="'+a.toFixed(3)+'"';
   }
-  document.getElementById('team0').className =
-    'team team0' + (active(0) ? ' active' : '');
-  document.getElementById('team1').className =
-    'team team1 right' + (active(1) ? ' active' : '');
-  var isFinal = d.phase === 'FINAL' || d.phase === 'FINAL_END';
-  var showSurvey = isFinal && d.final && Array.isArray(d.final.survey);
-  var poolVal = (isFinal && d.final) ? (d.final.total | 0) : (d.pool | 0);
-  document.getElementById('pool').className = showSurvey ? 'finale' : '';
-  if (showSurvey && !surveyWasShown) {
-    surveyWasShown = true;
-    animateFinalTotal(poolVal);
-  } else {
-    if (!showSurvey) surveyWasShown = false;
-    document.getElementById('poolVal').textContent = poolVal;
-  }
-  document.getElementById('mult').textContent = isFloor ? 'THE FLOOR' :
-    isFinal ? 'FINAŁ' :
-    ('Runda ' + (d.round | 0) + (d.multiplier > 1 ? ' ×' + d.multiplier : ''));
-  if (isFloor) {
-    document.getElementById('poolVal').textContent =
-      Math.min((d.duelsPlayed | 0) + 1, d.maxDuels | 0) + '/' +
-      (d.maxDuels | 0);
-  }
-  var wait = d.phase === 'SETUP' && !isFloor;
-  var fl = document.getElementById('floor');
-  if (fl) {
-    fl.innerHTML = isFloor ? floorHtml(d, teams) : '';
-    fl.style.display = isFloor ? 'block' : 'none';
-  }
-  var roundEnd = d.phase === 'ROUND_END';
-  var duelInfo = d.phase === 'DUEL' && d.duel && (d.duel.stage | 0) < 2;
-  document.getElementById('topbar').style.display = wait ? 'none' : 'flex';
-  document.getElementById('wait').style.display = wait ? 'block' : 'none';
-  if (wait) {
-    document.getElementById('waitMode').textContent =
-      'Tryb: ' + (d.modeName || 'Losowy');
-  }
-  var di = document.getElementById('duelinfo');
-  if (di) {
-    di.innerHTML = duelInfo ? duelInfoHtml(d, teams) : '';
-    di.style.display = duelInfo ? 'block' : 'none';
-  }
-  document.getElementById('question').style.display =
-    (!isFloor && !wait && !isFinal && !roundEnd && !duelInfo && d.phase !== 'FINAL_PICK' && d.question) ? 'block' : 'none';
-  document.getElementById('question').textContent = d.question || '';
-  var answersEl = document.getElementById('answers');
-  answersEl.style.display =
-    (!isFloor && !wait && !isFinal && !roundEnd && !duelInfo && d.phase !== 'FINAL_PICK') ? 'flex' : 'none';
-  answersEl.innerHTML = Array.isArray(d.answers) ? answersHtml(d.answers) : '';
-  var hearts = '';
-  for (var s = 0; s < 3; s++) {
-    hearts += '<span' + (s < 3 - (d.strikes | 0) ? '' : ' class="off"') +
-      '>♥</span>';
-  }
-  var strikesEl = document.getElementById('strikes');
-  strikesEl.innerHTML = hearts;
-  strikesEl.style.display =
-    (!isFloor && !duelInfo && (d.phase === 'PLAY' || d.phase === 'STEAL' || d.phase === 'DUEL'))
-      ? 'flex' : 'none';
-  // Ekran wygranej rundy: gwiazda + karta odpowiedzi.
-  var re = document.getElementById('roundend');
-  if (roundEnd) {
-    var winner = d.lastPoolWinner;
-    var wname = (winner === 0 || winner === 1) && teams[winner]
-      ? teamLabel(teams[winner]) : '';
-    var sc = '';
-    for (var t = 0; t < 2; t++) {
-      sc += '<div class="sc' + (t === winner ? ' win' : '') + '"><span>' +
-        avatarHtml(teams[t], t, 'sm') + ' ' +
-        esc(teamLabel(teams[t])) + '</span><span>' +
-        (teams[t] ? (teams[t].score | 0) : 0) + '</span></div>';
-    }
-    re.innerHTML = '<div class="left"><div class="star">★</div>' +
-      avatarHtml(teams[winner], winner, 'lg') +
-      '<div class="win">Rundę wygrywa drużyna ' + esc(wname) + '!</div>' +
-      '<div class="pill">+' + (d.lastPool | 0) + ' punktów</div></div>' +
-      '<div class="rq">' + esc(d.question || '') + '</div>' +
-      '<div class="answers">' +
-      (Array.isArray(d.answers) ? answersHtml(d.answers) : '') + '</div>' +
-      '<div class="scores">' + sc + '</div>';
-    re.style.display = 'block';
-  } else {
-    re.style.display = 'none';
-  }
-  // Zapowiedz finalu premium (6.7). Markup budowany tylko przy
-  // zmianie statusu, zeby animacje wjazdu nie restartowaly sie
-  // przy kazdym stanie z tabletu.
-  var fp = document.getElementById('finalpick');
-  if (fp) {
-    if (d.phase === 'FINAL_PICK') {
-      if (finalPickStatus !== (d.status || '')) {
-        finalPickStatus = d.status || '';
-        fp.innerHTML = finalPickHtml(finalPickStatus,
-          teams[d.finalTeam | 0], d.finalTeam | 0);
-      }
-      fp.style.display = 'block';
-    } else {
-      finalPickStatus = null;
-      fp.style.display = 'none';
-    }
-  }
-  // Final: kolumny graczy, wiersze odslaniaja sie kolejno,
-  // zlote punkty, animowane liczenie sumy, baner wygranej.
-  var fh = '';
-  if (isFinal && d.final && !showSurvey) {
-    var names = Array.isArray(d.final.names) ? d.final.names : [];
-    // Tura drugiego finalisty (6.7): kolumna pierwszego to same
-    // klodki, suma = tylko punkty odpowiadajacego gracza.
-    if (d.final.hiddenFirst) {
-      fh = '<div class="head">FINAŁ — odpowiada ' + esc(names[1] || '') +
-        ' • <span id="finalTotal">' + (d.final.total | 0) +
-        '</span> pkt</div><div class="cols">';
-    } else {
-      fh = '<div class="head">FINAŁ — <span id="finalTotal">' +
-        (d.final.total | 0) + '</span> / 200 pkt</div><div class="cols">';
-    }
-    for (var p = 0; p < names.length; p++) {
-      fh += '<div class="col"><div class="pname">' + esc(names[p]) + '</div>';
-      var rows = Array.isArray(d.final.rows) ? d.final.rows : [];
-      for (var r = 0; r < 5; r++) {
-        var c = (rows[r] && rows[r][p]) || {};
-        if (c.text) {
-          fh += '<div class="cell" style="animation-delay:' +
-            ((p * 5 + r) * 60) + 'ms"><span class="txt">' +
-            esc(c.text) + '</span><span class="pts">' +
-            (c.points == null ? '' : (c.points | 0)) + '</span></div>';
-        } else {
-          fh += '<div class="cell hidden">🔒</div>';
-        }
-      }
-      fh += '</div>';
-    }
-    fh += '</div>';
-    if (d.phase === 'FINAL_END' && (d.final.total | 0) >= 200) {
-      fxSetMode('ankietowani');
-      fh += '<div class="banner"><span>🎉 200 punktów zdobytych!' +
-        ' Wygrana w finale!</span></div>';
-    }
-  }
-  var fin = document.getElementById('final');
-  fin.innerHTML = fh;
-  fin.style.display = (isFinal && !showSurvey) ? 'block' : 'none';
-  if (isFinal && d.final && !showSurvey) {
-    // Start tury drugiego: bez animacji odliczania sumy pierwszego.
-    if (d.final.hiddenFirst && !hiddenFirstWas) {
-      finalTotalShown = d.final.total | 0;
-    } else {
-      animateFinalTotalHead(d.final.total | 0);
-    }
-  }
-  hiddenFirstWas = !!(d.final && d.final.hiddenFirst);
-  // Odpowiedzi ankietowanych (6.6, wg Gemini): tytul + legenda
-  // w pigulce, wiersze wjezdzaja kolejno, iskry w tle,
-  // bursztynowa plakietka FINAŁ z animowanym liczeniem sumy.
-  var sh = '';
-  if (showSurvey) {
-    fxSetMode('ankietowani');
-    sh = '<div class="head"><span>Tak odpowiadali ankietowani</span>' +
-      '<span class="legend"><span class="star">★</span>' +
-      ' = odpowiedź graczy</span></div>';
-    for (var k = 0; k < d.final.survey.length; k++) {
-      var sq = d.final.survey[k] || {};
-      sh += '<div class="row" style="animation-delay:' + (k * 95) +
-        'ms"><div class="q">' + esc(sq.question) +
-        '</div><div class="chips">';
-      var sa = Array.isArray(sq.answers) ? sq.answers : [];
-      for (var m = 0; m < sa.length; m++) {
-        var ans = sa[m] || {};
-        var me = Array.isArray(ans.players) && ans.players.length > 0;
-        var pn = Array.isArray(ans.playerNames) ? ans.playerNames : [];
-        sh += '<span class="chip' + (me ? ' me' : '') + '">' +
-          (me ? '★ ' : '') + esc(ans.text) + ' &nbsp;' +
-          (ans.points | 0) +
-          (pn.length ? ' (' + esc(pn.join(', ')) + ')' : '') +
-          '</span>';
-      }
-      sh += '</div></div>';
-    }
-  }
-  var sv = document.getElementById('survey');
-  sv.innerHTML = sh;
-  sv.style.display = showSurvey ? 'flex' : 'none';
-  if (d.phase === 'FINAL_END' && d.final && (d.final.total | 0) >= 200) {
-    fxSetMode('fajerwerki');
-  }
-  document.getElementById('status').textContent =
-    (wait || roundEnd || showSurvey || duelInfo || d.phase === 'FINAL_PICK'
-      || (isFloor && d.phase === 'SETUP')) ? '' : (d.status || '');
-  var timerEl = document.getElementById('timer');
-  if (typeof d.timer === 'number' && d.timer >= 0) {
-    timerEl.textContent = '⏱ ' + (d.timer | 0) + ' s';
-    timerEl.style.display = 'block';
-  } else {
-    timerEl.style.display = 'none';
-  }
+  return 'fill="'+(c||'#ffffff')+'"';
 }
-
-function renderDraw(st) {
-  var cv = document.getElementById('draw');
-  cv.width = window.innerWidth;
-  cv.height = window.innerHeight;
-  var g = cv.getContext('2d');
-  g.fillStyle = '#fff';
-  g.fillRect(0, 0, cv.width, cv.height);
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  for (var i = 0; i < st.strokes.length; i++) {
-    var s = st.strokes[i];
-    g.strokeStyle = '#' + ('000000' + (s.c >>> 0).toString(16)).slice(-6);
-    g.lineWidth = Math.max(2, s.w * cv.width);
-    g.beginPath();
-    for (var j = 0; j + 1 < s.pts.length; j += 2) {
-      var x = s.pts[j] * cv.width, y = s.pts[j + 1] * cv.height;
-      if (j === 0) g.moveTo(x, y); else g.lineTo(x, y);
+function floorPicSvg(pic){
+  if(!pic||!pic.length)return '';
+  var out='<svg viewBox="0 0 640 480" xmlns="http://www.w3.org/2000/svg">';
+  pic.forEach(function(sh){
+    var col=sh[sh.length-1];
+    if(sh[0]==='r')out+='<rect x="'+sh[1]+'" y="'+sh[2]+'" width="'+sh[3]+'" height="'+sh[4]+'" rx="'+sh[5]+'" '+artColor(col)+'/>';
+    else if(sh[0]==='e')out+='<ellipse cx="'+(sh[1]+sh[3]/2)+'" cy="'+(sh[2]+sh[4]/2)+'" rx="'+(sh[3]/2)+'" ry="'+(sh[4]/2)+'" '+artColor(col)+'/>';
+    else if(sh[0]==='p')out+='<polygon points="'+sh[1]+'" '+artColor(col)+'/>';
+    else if(sh[0]==='l'){
+      var op='';
+      if(col&&col.length===9)op=' stroke-opacity="'+(parseInt(col.substring(7,9),16)/255).toFixed(3)+'"';
+      out+='<line x1="'+sh[1]+'" y1="'+sh[2]+'" x2="'+sh[3]+'" y2="'+sh[4]+'" stroke="'+col.substring(0,7)+'"'+op+' stroke-width="'+sh[5]+'" stroke-linecap="round"/>';
     }
-    if (s.pts.length === 2) {
-      g.lineTo(s.pts[0] * cv.width + 0.1, s.pts[1] * cv.height + 0.1);
+  });
+  return out+'</svg>';
+}
+function renderFloor(s){
+  var box=document.getElementById('floor');
+  box.style.display='block';
+  document.getElementById('topbar').style.display='none';
+  document.getElementById('main').style.display='none';
+  document.getElementById('survey').style.display='none';
+  document.getElementById('status').style.display='none';
+  document.getElementById('lobby').style.display='none';
+  var phase=s.phase||'SETUP';
+  if(phase==='SETUP'){
+    box.innerHTML='<div class="lobby" style="display:block">'
+      +'<div class="logo">🧩</div><div class="title">THE FLOOR</div>'
+      +'<div class="card"><div class="statusline"><span class="dot"></span><span>Czekamy na rozpoczęcie gry</span></div>'
+      +'<div class="hint">Wpisz czterech graczy na tablecie i losuj</div></div></div>';
+    return;
+  }
+  var highlight=phase==='DRAW'?s.drawHighlight
+    :phase==='CHOOSE'?s.turnPlayer
+    :phase==='DUEL'?s.answeringPlayer:-1;
+  var html=floorPlayersBar(s,highlight);
+  if(phase==='DRAW'){
+    html+='<div class="drawtitle">'+(s.drawWinner>=0
+      ?'🎉 WYZYWA: '+esc(floorPlayer(s,s.drawWinner).name)
+      :'🎲 LOSOWANIE GRACZA…')+'</div>'+floorGrid(s,'grid lower');
+  }else if(phase==='DUEL'){
+    var duel=s.duelPlayers||[0,1],clocks=s.clocks||[0,0];
+    var cat=(s.cells&&s.cells[s.targetCell])?s.cells[s.targetCell].name:'';
+    function card(slot){
+      var p=duel[slot],pl=floorPlayer(s,p);
+      return '<div class="pcard'+(s.answeringSlot===slot?' active':'')+'" style="border-color:'+(s.answeringSlot===slot?'#fbbf24':FLOOR_COLORS[p])+'">'
+        +'<div class="who">'+esc(pl.avatar||'')+' '+esc(pl.name)+'</div>'
+        +'<div class="tm">'+(slot===0?'wyzywa':'broni pola')+'</div>'
+        +'<div class="clock'+(clocks[slot]<=10?' low':'')+'">⏱ '+clocks[slot]+' s</div></div>';
     }
-    g.stroke();
+    var last=s.lastWord?'<div class="last '+(s.lastWordGood?'good':'bad')+'">'
+      +(s.lastWordGood?'✓ ':'✕ ')+esc(s.lastWord)+'</div>':'';
+    html+='<div class="duel">'+card(0)
+      +'<div class="word"><div class="pic">'+floorPicSvg(s.pic)+'</div>'
+      +'<div class="cat">'+esc(cat)+'</div>'+last+'</div>'
+      +card(1)+'</div>'+floorGrid(s,'mini');
+  }else{
+    html+=floorGrid(s,'grid');
+    if(s.status)html+='<div style="position:absolute;bottom:2.5vh;width:100%;text-align:center;font-size:4.2vh;font-weight:bold;color:'
+      +(phase==='GAME_END'?'#fbbf24':'#fff')+'">'+esc(s.status)+'</div>';
   }
-  if (!st.strokes.length) {
-    g.fillStyle = '#788296';
-    g.font = 'bold 4vh Arial';
-    g.textAlign = 'center';
-    g.fillText('🎨 Kalambury — czekam na rysunek…',
-      cv.width / 2, cv.height / 2);
-  }
+  box.innerHTML=html;
 }
 
 function render(st) {
