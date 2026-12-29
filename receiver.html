@@ -136,6 +136,24 @@ gap:2vw;padding:1.6vh 2vw;box-shadow:0 1.6vh 3.6vh rgba(2,6,23,.4),inset 0 1px 0
 #survey .chips{flex:1;display:flex;flex-wrap:wrap;gap:1vh .8vw;align-content:center;justify-content:flex-end}
 #survey .chip{background:rgba(11,16,38,.62);color:#cbd5e1;border:1px solid rgba(255,255,255,.14);border-radius:3vh;padding:.9vh 1.4vw;font-size:3vh;font-weight:bold;white-space:nowrap}
 #survey .chip.me{background:linear-gradient(135deg,rgba(163,230,53,.92),rgba(16,185,129,.92));color:#052e16;border-color:rgba(236,252,203,.75);box-shadow:0 0 2.4vh rgba(163,230,53,.42)}
+#duelinfo{display:none;position:absolute;inset:0;text-align:center}
+#duelinfo .title{font-size:11vh;font-weight:900;letter-spacing:.04em;line-height:1.05;margin-top:1vh}
+#duelinfo .title span{background:linear-gradient(180deg,#fff 0%,#fde047 55%,#f97316 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+#duelinfo .cards{display:flex;gap:6vw;justify-content:center;align-items:stretch;margin-top:5vh;padding:0 6vw}
+#duelinfo .card{flex:1;max-width:37vw;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.16);backdrop-filter:blur(14px);border-radius:4vh;padding:4vh 2vw;box-shadow:0 1.6vh 3.6vh rgba(2,6,23,.5)}
+#duelinfo .card.t0{border-color:rgba(59,130,246,.75)}
+#duelinfo .card.t1{border-color:rgba(249,115,22,.75)}
+#duelinfo .card.win{border-color:#fbbf24;border-width:.7vh;background:rgba(132,204,22,.16);box-shadow:0 0 4vh rgba(251,191,36,.4)}
+#duelinfo .card.lose{opacity:.45}
+#duelinfo .first{font-size:4.4vh;font-weight:900;color:#fbbf24;min-height:5.4vh}
+#duelinfo .dot{width:4vh;height:4vh;border-radius:50%;margin:1vh auto}
+#duelinfo .card.t0 .dot{background:#3b82f6;box-shadow:0 0 2.4vh rgba(59,130,246,.95)}
+#duelinfo .card.t1 .dot{background:#f97316;box-shadow:0 0 2.4vh rgba(249,115,22,.95)}
+#duelinfo .pname{font-size:7vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#duelinfo .tname{font-size:4.2vh;font-weight:bold;color:#e2e8f0;margin-top:1vh}
+#duelinfo .vs{align-self:center;font-size:7vh;font-weight:900;color:#fbbf24}
+#duelinfo .bottom{margin-top:5vh;font-size:4.4vh;font-weight:bold;color:#cbd5e1;padding:0 6vw}
+#duelinfo .bottom.win{color:#fff}
 #timer{position:absolute;left:50%;transform:translateX(-50%);bottom:2.4vh;z-index:4;
 background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(14px);color:#fff;font-size:4vh;font-weight:bold;border-radius:4vh;padding:1vh 2.6vw;display:none}
 #draw{display:none;position:fixed;inset:0;width:100vw;height:100vh;background:#fff}
@@ -176,6 +194,7 @@ padding:6vh 6vw;text-align:center;max-width:80vw}
   <div id="answers"></div>
   <div id="strikes"></div>
   <div id="roundend"></div>
+  <div id="duelinfo"></div>
   <div id="finalpick"></div>
   <div id="final"></div>
   <div id="survey"></div>
