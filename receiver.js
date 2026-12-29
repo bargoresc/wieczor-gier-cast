@@ -749,30 +749,19 @@ function floorGrid(s,cls){
   });
   return html+'</div>';
 }
-/* Ksztalty obrazka FloorArt -> SVG (plotno 640x480). Kolor
-   #RRGGBBAA: alfa na koncu -> fill + fill-opacity. */
-function artColor(c){
-  if(c&&c.length===9){
-    var a=parseInt(c.substring(7,9),16)/255;
-    return 'fill="'+c.substring(0,7)+'" fill-opacity="'+a.toFixed(3)+'"';
-  }
-  return 'fill="'+(c||'#ffffff')+'"';
-}
-function floorPicSvg(pic){
-  if(!pic||!pic.length)return '';
-  var out='<svg viewBox="0 0 640 480" xmlns="http://www.w3.org/2000/svg">';
-  pic.forEach(function(sh){
-    var col=sh[sh.length-1];
-    if(sh[0]==='r')out+='<rect x="'+sh[1]+'" y="'+sh[2]+'" width="'+sh[3]+'" height="'+sh[4]+'" rx="'+sh[5]+'" '+artColor(col)+'/>';
-    else if(sh[0]==='e')out+='<ellipse cx="'+(sh[1]+sh[3]/2)+'" cy="'+(sh[2]+sh[4]/2)+'" rx="'+(sh[3]/2)+'" ry="'+(sh[4]/2)+'" '+artColor(col)+'/>';
-    else if(sh[0]==='p')out+='<polygon points="'+sh[1]+'" '+artColor(col)+'/>';
-    else if(sh[0]==='l'){
-      var op='';
-      if(col&&col.length===9)op=' stroke-opacity="'+(parseInt(col.substring(7,9),16)/255).toFixed(3)+'"';
-      out+='<line x1="'+sh[1]+'" y1="'+sh[2]+'" x2="'+sh[3]+'" y2="'+sh[4]+'" stroke="'+col.substring(0,7)+'"'+op+' stroke-width="'+sh[5]+'" stroke-linecap="round"/>';
-    }
+/* Zdjecie hasla (hash pliku) + kafle mozaiki 8x6.
+   Slowo hasla nigdy tu nie trafia przed zgadnieciem. */
+function floorPicHtml(d, prefix){
+  if(!d.pic) return '';
+  var src = (window.FLOOR_IMAGES && window.FLOOR_IMAGES[d.pic])
+    || (prefix + d.pic + '.webp');
+  var out = '<div class="picwrap"><img src="' + src + '" alt="">';
+  (d.tiles || []).forEach(function(t){
+    var x = (t % 8) * 12.5, y = Math.floor(t / 8) * 16.6667;
+    out += '<div class="tile" style="left:' + x + '%;top:'
+      + y + '%"></div>';
   });
-  return out+'</svg>';
+  return out + '</div>';
 }
 function renderFloor(s){
   var box=document.getElementById('floor');
@@ -811,7 +800,7 @@ function renderFloor(s){
     var last=s.lastWord?'<div class="last '+(s.lastWordGood?'good':'bad')+'">'
       +(s.lastWordGood?'✓ ':'✕ ')+esc(s.lastWord)+'</div>':'';
     html+='<div class="duel">'+card(0)
-      +'<div class="word"><div class="pic">'+floorPicSvg(s.pic)+'</div>'
+      +'<div class="word"><div class="pic">'+floorPicHtml(s,'images/')+'</div>'
       +'<div class="cat">'+esc(cat)+'</div>'+last+'</div>'
       +card(1)+'</div>'+floorGrid(s,'mini');
   }else{
