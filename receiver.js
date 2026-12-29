@@ -774,18 +774,22 @@ function floorPicHtml(d, prefix){
 }
 function renderFloor(s){
   var box=document.getElementById('floor');
-  box.style.display='block';
+  // #floor jest dzieckiem #main — #main musi zostac widoczne,
+  // chowamy tylko pozostale sekcje tablicy Zgadnij odpowiedz.
+  document.getElementById('main').style.display='block';
   document.getElementById('topbar').style.display='none';
-  document.getElementById('main').style.display='none';
-  document.getElementById('survey').style.display='none';
-  document.getElementById('status').style.display='none';
-  document.getElementById('lobby').style.display='none';
+  ['wait','question','answers','strikes','roundend','duelinfo',
+   'finalpick','final','survey','status','timer'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el) el.style.display='none';
+  });
+  box.style.display='block';
   var phase=s.phase||'SETUP';
   if(phase==='SETUP'){
-    box.innerHTML='<div class="lobby" style="display:block">'
-      +'<div class="logo">🧩</div><div class="title">THE FLOOR</div>'
-      +'<div class="card"><div class="statusline"><span class="dot"></span><span>Czekamy na rozpoczęcie gry</span></div>'
-      +'<div class="hint">Wpisz czterech graczy na tablecie i losuj</div></div></div>';
+    box.innerHTML='<div style="text-align:center;color:#fff;padding-top:14vh">'
+      +'<div style="font-size:9vh;font-weight:900">🧩 THE FLOOR</div>'
+      +'<div style="font-size:4vh;font-weight:bold;color:#6ee7b7;margin-top:3vh">● Czekamy na rozpoczęcie gry</div>'
+      +'<div style="font-size:3.4vh;color:#e2e8f0;margin-top:2vh">Wpisz czterech graczy na tablecie i losuj</div></div>';
     return;
   }
   var highlight=phase==='DRAW'?s.drawHighlight
@@ -820,29 +824,287 @@ function renderFloor(s){
   box.innerHTML=html;
 }
 
-function render(st) {
-  var draw = document.getElementById('draw');
-  var board = document.getElementById('board');
-  var waiting = document.getElementById('waiting');
-  if (st.mode === 'draw') {
-    fxSetMode('losowy');
-    waiting.style.display = 'none';
-    board.style.display = 'none';
-    draw.style.display = 'block';
-    renderDraw(st);
-  } else if (st.mode === 'board' && st.board) {
-    waiting.style.display = 'none';
-    draw.style.display = 'none';
-    board.style.display = 'block';
-    renderBoard(st.board);
+function renderBoard(d) {
+  d = d || {};
+  fxSetMode(d.mode);
+  var isFloor = d.game === 'floor';
+  if (isFloor) { renderFloor(d); return; }
+  document.getElementById('main').style.display = 'block';
+  var floorEl = document.getElementById('floor');
+  if (floorEl) floorEl.style.display = 'none';
+  var teams = Array.isArray(d.teams) ? d.teams : [{}, {}];
+  document.getElementById('team0').innerHTML = teamHtml(teams[0], 0);
+  document.getElementById('team1').innerHTML = teamHtml(teams[1], 1);
+  function active(t) {
+    return (!isFloor && d.phase === 'PLAY' && d.activeTeam === t) ||
+      (d.phase === 'STEAL' && d.activeTeam === 1 - t) ||
+      (d.phase === 'DUEL' && d.duelAnsweringTeam === t);
+  }
+  document.getElementById('team0').className =
+    'team team0' + (active(0) ? ' active' : '');
+  document.getElementById('team1').className =
+    'team team1 right' + (active(1) ? ' active' : '');
+  var isFinal = d.phase === 'FINAL' || d.phase === 'FINAL_END';
+  var showSurvey = isFinal && d.final && Array.isArray(d.final.survey);
+  var poolVal = (isFinal && d.final) ? (d.final.total | 0) : (d.pool | 0);
+  document.getElementById('pool').className = showSurvey ? 'finale' : '';
+  if (showSurvey && !surveyWasShown) {
+    surveyWasShown = true;
+    animateFinalTotal(poolVal);
   } else {
-    fxSetMode('losowy');
-    draw.style.display = 'none';
-    board.style.display = 'none';
-    waiting.style.display = 'flex';
-    document.getElementById('waitingSub').textContent = st.hostName
-      ? ('Połączono z tabletem „' + st.hostName + '” — zaraz zaczynamy…')
-      : 'Czekam na połączenie z tabletu prowadzącego…';
+    if (!showSurvey) surveyWasShown = false;
+    document.getElementById('poolVal').textContent = poolVal;
+  }
+  document.getElementById('mult').textContent = isFloor ? 'THE FLOOR' :
+    isFinal ? 'FINAŁ' :
+    ('Runda ' + (d.round | 0) + (d.multiplier > 1 ? ' ×' + d.multiplier : ''));
+  var wait = d.phase === 'SETUP' && !isFloor;
+  var roundEnd = d.phase === 'ROUND_END';
+  var duelInfo = d.phase === 'DUEL' && d.duel && (d.duel.stage | 0) < 2;
+  document.getElementById('topbar').style.display = (wait || isFloor) ? 'none' : 'flex';
+  document.getElementById('wait').style.display = wait ? 'block' : 'none';
+  if (wait) {
+    document.getElementById('waitMode').textContent =
+      'Tryb: ' + (d.modeName || 'Losowy');
+  }
+  var di = document.getElementById('duelinfo');
+  if (di) {
+    di.innerHTML = duelInfo ? duelInfoHtml(d, teams) : '';
+    di.style.display = duelInfo ? 'block' : 'none';
+  }
+  document.getElementById('question').style.display =
+    (!isFloor && !wait && !isFinal && !roundEnd && !duelInfo && d.phase !== 'FINAL_PICK' && d.question) ? 'block' : 'none';
+  document.getElementById('question').textContent = d.question || '';
+  var answersEl = document.getElementById('answers');
+  answersEl.style.display =
+    (!isFloor && !wait && !isFinal && !roundEnd && !duelInfo && d.phase !== 'FINAL_PICK') ? 'flex' : 'none';
+  answersEl.innerHTML = Array.isArray(d.answers) ? answersHtml(d.answers) : '';
+  var hearts = '';
+  for (var s = 0; s < 3; s++) {
+    hearts += '<span' + (s < 3 - (d.strikes | 0) ? '' : ' class="off"') +
+      '>♥</span>';
+  }
+  var strikesEl = document.getElementById('strikes');
+  strikesEl.innerHTML = hearts;
+  strikesEl.style.display =
+    (!isFloor && !duelInfo && (d.phase === 'PLAY' || d.phase === 'STEAL' || d.phase === 'DUEL'))
+      ? 'flex' : 'none';
+  // Ekran wygranej rundy: gwiazda + karta odpowiedzi.
+  var re = document.getElementById('roundend');
+  if (roundEnd) {
+    var winner = d.lastPoolWinner;
+    var wname = (winner === 0 || winner === 1) && teams[winner]
+      ? teamLabel(teams[winner]) : '';
+    var sc = '';
+    for (var t = 0; t < 2; t++) {
+      sc += '<div class="sc' + (t === winner ? ' win' : '') + '"><span>' +
+        avatarHtml(teams[t], t, 'sm') + ' ' +
+        esc(teamLabel(teams[t])) + '</span><span>' +
+        (teams[t] ? (teams[t].score | 0) : 0) + '</span></div>';
+    }
+    re.innerHTML = '<div class="left"><div class="star">★</div>' +
+      avatarHtml(teams[winner], winner, 'lg') +
+      '<div class="win">Rundę wygrywa drużyna ' + esc(wname) + '!</div>' +
+      '<div class="pill">+' + (d.lastPool | 0) + ' punktów</div></div>' +
+      '<div class="rq">' + esc(d.question || '') + '</div>' +
+      '<div class="answers">' +
+      (Array.isArray(d.answers) ? answersHtml(d.answers) : '') + '</div>' +
+      '<div class="scores">' + sc + '</div>';
+    re.style.display = 'block';
+  } else {
+    re.style.display = 'none';
+  }
+  var fp = document.getElementById('finalpick');
+  if (fp) {
+    if (d.phase === 'FINAL_PICK') {
+      if (finalPickStatus !== (d.status || '')) {
+        finalPickStatus = d.status || '';
+        fp.innerHTML = finalPickHtml(finalPickStatus,
+          teams[d.finalTeam | 0], d.finalTeam | 0);
+      }
+      fp.style.display = 'block';
+    } else {
+      finalPickStatus = null;
+      fp.style.display = 'none';
+    }
+  }
+  // Final: kolumny graczy, wiersze odslaniaja sie kolejno,
+  // zlote punkty, animowane liczenie sumy, baner wygranej.
+  var fh = '';
+  if (isFinal && d.final && !showSurvey) {
+    var names = Array.isArray(d.final.names) ? d.final.names : [];
+    if (d.final.hiddenFirst) {
+      fh = '<div class="head">FINAŁ — odpowiada ' + esc(names[1] || '') +
+        ' • <span id="finalTotal">' + (d.final.total | 0) +
+        '</span> pkt</div><div class="cols">';
+    } else {
+      fh = '<div class="head">FINAŁ — <span id="finalTotal">' +
+        (d.final.total | 0) + '</span> / 200 pkt</div><div class="cols">';
+    }
+    for (var p = 0; p < names.length; p++) {
+      fh += '<div class="col"><div class="pname">' + esc(names[p]) + '</div>';
+      var rows = Array.isArray(d.final.rows) ? d.final.rows : [];
+      for (var r = 0; r < 5; r++) {
+        var c = (rows[r] && rows[r][p]) || {};
+        if (c.text) {
+          fh += '<div class="cell" style="animation-delay:' +
+            ((p * 5 + r) * 60) + 'ms"><span class="txt">' +
+            esc(c.text) + '</span><span class="pts">' +
+            (c.points == null ? '' : (c.points | 0)) + '</span></div>';
+        } else {
+          fh += '<div class="cell hidden">🔒</div>';
+        }
+      }
+      fh += '</div>';
+    }
+    fh += '</div>';
+    if (d.phase === 'FINAL_END' && (d.final.total | 0) >= 200) {
+      fxSetMode('ankietowani');
+      fh += '<div class="banner"><span>🎉 200 punktów zdobytych!' +
+        ' Wygrana w finale!</span></div>';
+    }
+  }
+  var fin = document.getElementById('final');
+  fin.innerHTML = fh;
+  fin.style.display = (isFinal && !showSurvey) ? 'block' : 'none';
+  if (isFinal && d.final && !showSurvey) {
+    if (d.final.hiddenFirst && !hiddenFirstWas) {
+      finalTotalShown = d.final.total | 0;
+    } else {
+      animateFinalTotalHead(d.final.total | 0);
+    }
+  }
+  hiddenFirstWas = !!(d.final && d.final.hiddenFirst);
+  // Odpowiedzi ankietowanych (6.6, wg Gemini): tytul + legenda
+  // w pigulce, wiersze wjezdzaja kolejno, iskry w tle,
+  // bursztynowa plakietka FINAŁ z animowanym liczeniem sumy.
+  var sh = '';
+  if (showSurvey) {
+    fxSetMode('ankietowani');
+    sh = '<div class="head"><span>Tak odpowiadali ankietowani</span>' +
+      '<span class="legend"><span class="star">★</span>' +
+      ' = odpowiedź graczy</span></div>';
+    for (var k = 0; k < d.final.survey.length; k++) {
+      var sq = d.final.survey[k] || {};
+      sh += '<div class="row" style="animation-delay:' + (k * 95) +
+        'ms"><div class="q">' + esc(sq.question) +
+        '</div><div class="chips">';
+      var sa = Array.isArray(sq.answers) ? sq.answers : [];
+      for (var m = 0; m < sa.length; m++) {
+        var ans = sa[m] || {};
+        var me = Array.isArray(ans.players) && ans.players.length > 0;
+        var pn = Array.isArray(ans.playerNames) ? ans.playerNames : [];
+        sh += '<span class="chip' + (me ? ' me' : '') + '">' +
+          (me ? '★ ' : '') + esc(ans.text) + ' &nbsp;' +
+          (ans.points | 0) +
+          (pn.length ? ' (' + esc(pn.join(', ')) + ')' : '') +
+          '</span>';
+      }
+      sh += '</div></div>';
+    }
+  }
+  var sv = document.getElementById('survey');
+  sv.innerHTML = sh;
+  sv.style.display = showSurvey ? 'flex' : 'none';
+  var finalWon = d.phase === 'FINAL_END' && d.final && (d.final.total | 0) >= 200;
+  if (finalWon) fxSetMode('fajerwerki');
+  document.getElementById('status').textContent =
+    (wait || roundEnd || showSurvey || duelInfo || d.phase === 'FINAL_PICK'
+      || isFloor) ? '' : (d.status || '');
+  var timerEl = document.getElementById('timer');
+  if (typeof d.timer === 'number' && d.timer >= 0) {
+    timerEl.textContent = '⏱ ' + (d.timer | 0) + ' s';
+    timerEl.style.display = 'block';
+  } else {
+    timerEl.style.display = 'none';
+  }
+}
+
+/* Kalambury: rysunek ze stanu st.strokes na calym ekranie
+   (ta sama semantyka co tablica przegladarkowa BoardHtml). */
+function renderDraw(st) {
+  var cv = document.getElementById('draw');
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+  var g = cv.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, cv.width, cv.height);
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  var strokes = Array.isArray(st.strokes) ? st.strokes : [];
+  for (var i = 0; i < strokes.length; i++) {
+    var s = strokes[i] || {};
+    var pts = Array.isArray(s.pts) ? s.pts : [];
+    if (pts.length < 2) continue;
+    g.strokeStyle = '#' + ('000000' + ((s.c || 0) >>> 0).toString(16)).slice(-6);
+    g.lineWidth = Math.max(2, (s.w || 0.012) * cv.width);
+    g.beginPath();
+    for (var j = 0; j < pts.length; j += 2) {
+      var x = pts[j] * cv.width, y = pts[j + 1] * cv.height;
+      if (j === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    if (pts.length === 2) g.lineTo(pts[0] * cv.width + 0.1, pts[1] * cv.height + 0.1);
+    g.stroke();
+  }
+  if (!strokes.length) {
+    g.fillStyle = '#788296';
+    g.font = 'bold ' + Math.round(cv.height * 0.04) + 'px Arial';
+    g.textAlign = 'center';
+    g.fillText('🎨 Kalambury — czekam na rysunek…', cv.width / 2, cv.height / 2);
+  }
+}
+
+function showRenderError(err) {
+  try {
+    var el = document.getElementById('renderError');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'renderError';
+      el.style.cssText = 'position:fixed;left:5vw;right:5vw;bottom:4vh;z-index:99;' +
+        'background:rgba(127,29,29,.92);color:#fff;border-radius:2vh;' +
+        'padding:2.5vh 3vw;font-size:3vh;font-weight:bold;text-align:center';
+      document.body.appendChild(el);
+    }
+    el.textContent = '⚠️ Błąd wyświetlania tablicy: ' +
+      (err && err.message ? err.message : err) +
+      ' — rozłącz i połącz Cast jeszcze raz.';
+    el.style.display = 'block';
+  } catch (e) { /* komunikat nie moze wywrocic odbiornika */ }
+}
+function hideRenderError() {
+  var el = document.getElementById('renderError');
+  if (el) el.style.display = 'none';
+}
+
+function render(st) {
+  try {
+    var draw = document.getElementById('draw');
+    var board = document.getElementById('board');
+    var waiting = document.getElementById('waiting');
+    if (st.mode === 'draw') {
+      fxSetMode('losowy');
+      waiting.style.display = 'none';
+      board.style.display = 'none';
+      draw.style.display = 'block';
+      renderDraw(st);
+    } else if (st.mode === 'board' && st.board) {
+      waiting.style.display = 'none';
+      draw.style.display = 'none';
+      board.style.display = 'block';
+      renderBoard(st.board);
+    } else {
+      fxSetMode('losowy');
+      draw.style.display = 'none';
+      board.style.display = 'none';
+      waiting.style.display = 'flex';
+      document.getElementById('waitingSub').textContent = st.hostName
+        ? ('Połączono z tabletem „' + st.hostName + '” — zaraz zaczynamy…')
+        : 'Czekam na połączenie z tabletu prowadzącego…';
+    }
+    hideRenderError();
+  } catch (err) {
+    if (window.console && console.error) console.error('render:', err);
+    showRenderError(err);
   }
 }
 
@@ -891,7 +1153,16 @@ function playSound(type, volumePercent) {
 
 function startReceiver() {
   var st = createState();
-  render(st);
+  // Hak diagnostyczny/testowy (bez danych gry): pozwala wstrzyknac
+  // wiadomosc protokolu z konsoli przegladarki, np. w testach DOM.
+  window.WIECZOR_GIER_RECEIVER = {
+    state: st,
+    apply: function (msg) {
+      var effect = applyMessage(st, msg);
+      render(st);
+      return effect;
+    }
+  };
   requestAnimationFrame(fxFrame);
   window.addEventListener('resize', function () { render(st); });
 
@@ -924,6 +1195,7 @@ function startReceiver() {
 
   if (!(window.cast && cast.framework)) {
     // Zwykła przeglądarka bez Cast: tylko ekran oczekiwania.
+    render(st);
     return;
   }
   var context = cast.framework.CastReceiverContext.getInstance();
@@ -957,6 +1229,9 @@ function startReceiver() {
   options.customNamespaces[GAME_NAMESPACE] =
     cast.framework.system.MessageType.JSON;
   context.start(options);
+  // Pierwszy render dopiero po starcie CAF — blad rysowania
+  // (zabezpieczony w render) nie moze zablokowac odbiornika.
+  render(st);
   // Zdjecia The Floor (11 MB) pobieraja sie w tle, po starcie odbiornika.
   setTimeout(ensureFloorImages, 3000);
 }
@@ -977,6 +1252,10 @@ if (typeof module !== 'undefined' && module.exports) {
     applyMessage: applyMessage,
     toneSample: toneSample,
     SOUND_DURATIONS: SOUND_DURATIONS,
-    ERROR_SOUND_B64: ERROR_SOUND_B64
+    ERROR_SOUND_B64: ERROR_SOUND_B64,
+    render: render,
+    renderBoard: renderBoard,
+    renderDraw: renderDraw,
+    renderFloor: renderFloor
   };
 }
