@@ -530,6 +530,17 @@ function fxFrame(){
             g.restore();}
         }
         g.filter='none';g.globalAlpha=1;
+      }else if(fxMode==='wpadki'){
+        // Wirujace znaki zapytania (7.2).
+        g.textAlign='center';g.textBaseline='middle';
+        for(i=0;i<42;i++){p=fxParts[(i*2)%fxParts.length];
+          y=fxFrac(p.y+t*0.028*p.s);x=p.x+Math.sin(t*1.3+p.p)*0.02;
+          var qsize=h*(0.035+p.z*0.05);
+          g.font='900 '+qsize+'px system-ui,sans-serif';
+          g.fillStyle=FXC[p.c];g.globalAlpha=0.28+(i%4)*0.14;
+          g.save();g.translate(x*w,y*h);g.rotate(Math.sin(t*1.8+p.p)*0.49);
+          g.fillText('?',0,0);g.restore();}
+        g.globalAlpha=1;
       }else if(fxMode==='fajerwerki'){
         // Widowiskowe fajerwerki wygranej (6.7): rakiety i salwy
         // iskier opadajacych grawitacyjnie, za panelami wynikow.
