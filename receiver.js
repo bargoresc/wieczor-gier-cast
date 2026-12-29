@@ -751,8 +751,17 @@ function floorGrid(s,cls){
 }
 /* Zdjecie hasla (hash pliku) + kafle mozaiki 8x6.
    Slowo hasla nigdy tu nie trafia przed zgadnieciem. */
+var floorImagesLoading = false;
+function ensureFloorImages(){
+  if(window.FLOOR_IMAGES || floorImagesLoading) return;
+  floorImagesLoading = true;
+  var sc = document.createElement('script');
+  sc.src = 'floor-images.js';
+  document.head.appendChild(sc);
+}
 function floorPicHtml(d, prefix){
   if(!d.pic) return '';
+  ensureFloorImages();
   var src = (window.FLOOR_IMAGES && window.FLOOR_IMAGES[d.pic])
     || (prefix + d.pic + '.webp');
   var out = '<div class="picwrap"><img src="' + src + '" alt="">';
@@ -948,6 +957,8 @@ function startReceiver() {
   options.customNamespaces[GAME_NAMESPACE] =
     cast.framework.system.MessageType.JSON;
   context.start(options);
+  // Zdjecia The Floor (11 MB) pobieraja sie w tle, po starcie odbiornika.
+  setTimeout(ensureFloorImages, 3000);
 }
 
 if (typeof document !== 'undefined') {
