@@ -617,11 +617,16 @@ function esc(s) {
 
 function teamLabel(t) {
   if (!t) return '';
-  return (t.avatar ? t.avatar + ' ' : '') + (t.name || '');
+  return t.name || '';
 }
-function teamHtml(t) {
+function avatarHtml(t, idx, cls) {
+  if (!t || !t.avatar) return '';
+  return '<span class="avatar t' + (idx | 0) + (cls ? ' ' + cls : '') +
+    '">' + esc(t.avatar) + '</span>';
+}
+function teamHtml(t, idx) {
   if (!t) return '';
-  return '<div class="dot"></div><div class="name">' + esc(teamLabel(t)) +
+  return avatarHtml(t, idx) + '<div class="name">' + esc(teamLabel(t)) +
     '</div><div class="score">' + (t.score | 0) + '</div>';
 }
 function answersHtml(list) {
@@ -649,7 +654,7 @@ function answersHtml(list) {
    bounce scale 2.2->1, pulsujacy glow), zlote linie, pigulka,
    spadajace konfetti. Pasek wynikow rysuje topbar. */
 var finalPickStatus = null;
-function finalPickHtml(status) {
+function finalPickHtml(status, team, teamIdx) {
   var seed = 4242;
   function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
   var confColors = ['#fbbf24', '#f97316', '#3b82f6', '#ec4899', '#a3e635', '#2dd4bf'];
@@ -665,7 +670,8 @@ function finalPickHtml(status) {
     '<div class="eyebrow">WIELKI</div>' +
     '<div class="title"><span>FINAŁ</span></div>' +
     '<div class="rule left"></div><div class="ruleDot"></div><div class="rule right"></div>' +
-    '<div class="pill">' + esc(status || '') + '</div>';
+    '<div class="pill">' + avatarHtml(team, teamIdx, 'sm') + ' ' +
+    esc(status || '') + '</div>';
 }
 /* Ekran pojedynku na TV (7.3): etap 0 kto z kim, etap 1
    zwyciezca, dopiero etap 2 kolumny i pytanie. */
@@ -680,7 +686,8 @@ function duelInfoHtml(d, teams) {
     var isLose = stage >= 1 && winner >= 0 && winner !== t;
     cards += '<div class="card t' + t + (isWin ? ' win' : '') +
       (isLose ? ' lose' : '') + '"><div class="first">' +
-      (isWin ? '⚡ PIERWSZY!' : '') + '</div><div class="dot"></div>' +
+      (isWin ? '⚡ PIERWSZY!' : '') + '</div>' +
+      avatarHtml(teams[t], t, 'lg') +
       '<div class="pname">' + esc(players[t] || '') + '</div>' +
       '<div class="tname">' + esc(teamLabel(teams[t])) +
       '</div></div>';
@@ -695,13 +702,67 @@ function duelInfoHtml(d, teams) {
     '<div class="bottom' + (stage >= 1 ? ' win' : '') + '">' +
     bottom + '</div>';
 }
+/* The Floor (7.4): podloga 4x4, pojedynek z zegarami.
+   Haslo slowne nigdy tu nie trafia - tylko emoji. */
+function floorGridHtml(d, mini) {
+  var cells = Array.isArray(d.cells) ? d.cells : [];
+  var h = '<div class="' + (mini ? 'mini' : 'grid') + '">';
+  for (var i = 0; i < cells.length; i++) {
+    var c = cells[i] || {};
+    h += '<div class="cell o' + (c.owner | 0) +
+      ((c.attackable || (i === d.targetCell && d.phase !== 'CHOOSE'))
+        ? ' atk' : '') + '"><div class="em">' + esc(c.emoji) +
+      '</div><div class="nm">' + esc(c.name) + '</div></div>';
+  }
+  return h + '</div>';
+}
+function floorHtml(d, teams) {
+  if (d.phase === 'SETUP') {
+    return '<div id="wait" style="display:block"><div class="logo">' +
+      'The Floor</div><div><span class="mode">Podłoga 4×4</span>' +
+      '</div><div class="card"><div class="s1"><span class="dot">' +
+      '</span><span>Czekamy na rozpoczęcie gry</span></div>' +
+      '<div class="s2">Ustaw drużyny na tablecie i naciśnij Start' +
+      '</div></div></div>' + floorGridHtml(d, true);
+  }
+  if (d.phase === 'DUEL') {
+    var clocks = Array.isArray(d.clocks) ? d.clocks : [0, 0];
+    var players = Array.isArray(d.duelPlayers) ? d.duelPlayers : ['', ''];
+    var cards = '';
+    for (var t = 0; t < 2; t++) {
+      cards += '<div class="pcard t' + t +
+        (d.answeringTeam === t ? ' active' : '') +
+        '"><div class="who">' + esc(players[t] || '') +
+        '</div><div class="tm">' + avatarHtml(teams[t], t, 'sm') +
+        ' ' + esc(teamLabel(teams[t])) +
+        '</div><div class="clock' + (clocks[t] <= 10 ? ' low' : '') +
+        '">⏱ ' + (clocks[t] | 0) + ' s</div></div>';
+      if (t === 0) {
+        var cat = (Array.isArray(d.cells) && d.cells[d.targetCell])
+          ? d.cells[d.targetCell].name : '';
+        cards += '<div class="word"><div class="em">' +
+          esc(d.emoji || '') + '</div><div class="cat">' + esc(cat) +
+          '</div>' + (d.lastWord
+            ? '<div class="last ' + (d.lastWordGood ? 'good' : 'bad') +
+              '">' + (d.lastWordGood ? '✓ ' : '✕ ') +
+              esc(d.lastWord) + '</div>' : '') + '</div>';
+      }
+    }
+    return '<div class="duel">' + cards + '</div>' +
+      floorGridHtml(d, true);
+  }
+  return floorGridHtml(d, false);
+}
 function renderBoard(d) {
   fxSetMode(d.mode);
+  var isFloor = d.game === 'floor';
   var teams = Array.isArray(d.teams) ? d.teams : [{}, {}];
-  document.getElementById('team0').innerHTML = teamHtml(teams[0]);
-  document.getElementById('team1').innerHTML = teamHtml(teams[1]);
+  document.getElementById('team0').innerHTML = teamHtml(teams[0], 0);
+  document.getElementById('team1').innerHTML = teamHtml(teams[1], 1);
   function active(t) {
-    return (d.phase === 'PLAY' && d.activeTeam === t) ||
+    return (isFloor && ((d.phase === 'CHOOSE' && d.turnTeam === t) ||
+        (d.phase === 'DUEL' && d.answeringTeam === t))) ||
+      (d.phase === 'PLAY' && d.activeTeam === t) ||
       (d.phase === 'STEAL' && d.activeTeam === 1 - t) ||
       (d.phase === 'DUEL' && d.duelAnsweringTeam === t);
   }
@@ -720,9 +781,20 @@ function renderBoard(d) {
     if (!showSurvey) surveyWasShown = false;
     document.getElementById('poolVal').textContent = poolVal;
   }
-  document.getElementById('mult').textContent = isFinal ? 'FINAŁ' :
+  document.getElementById('mult').textContent = isFloor ? 'THE FLOOR' :
+    isFinal ? 'FINAŁ' :
     ('Runda ' + (d.round | 0) + (d.multiplier > 1 ? ' ×' + d.multiplier : ''));
-  var wait = d.phase === 'SETUP';
+  if (isFloor) {
+    document.getElementById('poolVal').textContent =
+      Math.min((d.duelsPlayed | 0) + 1, d.maxDuels | 0) + '/' +
+      (d.maxDuels | 0);
+  }
+  var wait = d.phase === 'SETUP' && !isFloor;
+  var fl = document.getElementById('floor');
+  if (fl) {
+    fl.innerHTML = isFloor ? floorHtml(d, teams) : '';
+    fl.style.display = isFloor ? 'block' : 'none';
+  }
   var roundEnd = d.phase === 'ROUND_END';
   var duelInfo = d.phase === 'DUEL' && d.duel && (d.duel.stage | 0) < 2;
   document.getElementById('topbar').style.display = wait ? 'none' : 'flex';
@@ -737,11 +809,11 @@ function renderBoard(d) {
     di.style.display = duelInfo ? 'block' : 'none';
   }
   document.getElementById('question').style.display =
-    (!wait && !isFinal && !roundEnd && !duelInfo && d.phase !== 'FINAL_PICK' && d.question) ? 'block' : 'none';
+    (!isFloor && !wait && !isFinal && !roundEnd && !duelInfo && d.phase !== 'FINAL_PICK' && d.question) ? 'block' : 'none';
   document.getElementById('question').textContent = d.question || '';
   var answersEl = document.getElementById('answers');
   answersEl.style.display =
-    (!wait && !isFinal && !roundEnd && !duelInfo && d.phase !== 'FINAL_PICK') ? 'flex' : 'none';
+    (!isFloor && !wait && !isFinal && !roundEnd && !duelInfo && d.phase !== 'FINAL_PICK') ? 'flex' : 'none';
   answersEl.innerHTML = Array.isArray(d.answers) ? answersHtml(d.answers) : '';
   var hearts = '';
   for (var s = 0; s < 3; s++) {
@@ -751,7 +823,7 @@ function renderBoard(d) {
   var strikesEl = document.getElementById('strikes');
   strikesEl.innerHTML = hearts;
   strikesEl.style.display =
-    (!duelInfo && (d.phase === 'PLAY' || d.phase === 'STEAL' || d.phase === 'DUEL'))
+    (!isFloor && !duelInfo && (d.phase === 'PLAY' || d.phase === 'STEAL' || d.phase === 'DUEL'))
       ? 'flex' : 'none';
   // Ekran wygranej rundy: gwiazda + karta odpowiedzi.
   var re = document.getElementById('roundend');
@@ -762,10 +834,12 @@ function renderBoard(d) {
     var sc = '';
     for (var t = 0; t < 2; t++) {
       sc += '<div class="sc' + (t === winner ? ' win' : '') + '"><span>' +
+        avatarHtml(teams[t], t, 'sm') + ' ' +
         esc(teamLabel(teams[t])) + '</span><span>' +
         (teams[t] ? (teams[t].score | 0) : 0) + '</span></div>';
     }
     re.innerHTML = '<div class="left"><div class="star">★</div>' +
+      avatarHtml(teams[winner], winner, 'lg') +
       '<div class="win">Rundę wygrywa drużyna ' + esc(wname) + '!</div>' +
       '<div class="pill">+' + (d.lastPool | 0) + ' punktów</div></div>' +
       '<div class="rq">' + esc(d.question || '') + '</div>' +
@@ -784,7 +858,8 @@ function renderBoard(d) {
     if (d.phase === 'FINAL_PICK') {
       if (finalPickStatus !== (d.status || '')) {
         finalPickStatus = d.status || '';
-        fp.innerHTML = finalPickHtml(finalPickStatus);
+        fp.innerHTML = finalPickHtml(finalPickStatus,
+          teams[d.finalTeam | 0], d.finalTeam | 0);
       }
       fp.style.display = 'block';
     } else {
@@ -877,7 +952,8 @@ function renderBoard(d) {
     fxSetMode('fajerwerki');
   }
   document.getElementById('status').textContent =
-    (wait || roundEnd || showSurvey || duelInfo || d.phase === 'FINAL_PICK') ? '' : (d.status || '');
+    (wait || roundEnd || showSurvey || duelInfo || d.phase === 'FINAL_PICK'
+      || (isFloor && d.phase === 'SETUP')) ? '' : (d.status || '');
   var timerEl = document.getElementById('timer');
   if (typeof d.timer === 'number' && d.timer >= 0) {
     timerEl.textContent = '⏱ ' + (d.timer | 0) + ' s';
