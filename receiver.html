@@ -30,22 +30,22 @@ background:
 #fx{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 #topbar{position:absolute;top:3vh;left:5vw;right:5vw;height:13vh;z-index:3;
 background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(14px);border-radius:4vh;box-shadow:0 1.6vh 3.6vh rgba(2,6,23,.5);
-display:flex;align-items:center;color:#fff;padding:0 2.4vw}
+display:flex;align-items:center;color:#fff;padding:0 2vw;gap:1.6vw}
 .team{flex:1;display:flex;align-items:center;gap:1.4vw;min-width:0;position:relative;height:100%}
 .team.right{flex-direction:row-reverse;text-align:right}
 .team .dot{width:2.8vh;height:2.8vh;border-radius:50%;flex:none}
 .team0 .dot{background:#3b82f6;box-shadow:0 0 2.2vh rgba(59,130,246,.95),0 0 0 .5vh rgba(59,130,246,.25)}
 .team1 .dot{background:#f97316;box-shadow:0 0 2.2vh rgba(249,115,22,.95),0 0 0 .5vh rgba(249,115,22,.25)}
 .team0 .score{color:#93c5fd}.team1 .score{color:#fdba74}
-.team .name{font-size:3.4vh;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team .name{flex:1 1 auto;min-width:0;font-size:3.2vh;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .avatar{display:inline-flex;align-items:center;justify-content:center;width:9vh;height:9vh;border-radius:50%;flex:none;background:rgba(255,255,255,.13);border:.5vh solid #3b82f6;box-shadow:0 0 2.6vh rgba(59,130,246,.55),inset 0 1px 0 rgba(255,255,255,.35);font-size:5.2vh;line-height:1;vertical-align:middle}
 .avatar.t1{border-color:#f97316;box-shadow:0 0 2.6vh rgba(249,115,22,.55),inset 0 1px 0 rgba(255,255,255,.35)}
 .avatar.sm{width:6.8vh;height:6.8vh;font-size:4vh;border-width:.42vh}
 .avatar.lg{width:11vh;height:11vh;font-size:6.4vh}
-.team .score{font-size:6.4vh;font-weight:bold;margin-left:auto}
+.team .score{flex:none;font-size:5.6vh;font-weight:bold;margin-left:auto}
 .team.right .score{margin-left:0;margin-right:auto}
 .team.active:after{content:"";position:absolute;left:1vw;right:1vw;bottom:1vh;height:.9vh;border-radius:1vh;background:linear-gradient(90deg,#84cc16,#10b981)}
-#pool{flex:none;width:15vw;text-align:center;background:rgba(255,255,255,.14);
+#pool{flex:none;width:14vw;min-width:11vw;text-align:center;background:rgba(255,255,255,.14);
 border-radius:3vh;padding:1vh 0}
 #pool.finale{background:linear-gradient(145deg,rgba(245,158,11,.26),rgba(180,83,9,.16));border:1px solid rgba(251,191,36,.55);box-shadow:0 0 4vh rgba(245,158,11,.25),inset 0 1px 0 rgba(254,243,199,.35)}
 #pool.finale .mult{letter-spacing:.24em;font-size:2.2vh}
@@ -129,17 +129,22 @@ gap:1.4vw;padding:0 1.8vw;font-size:3.8vh;font-weight:bold}
 #final .cell .pts{color:#fbbf24;font-weight:900}
 #final .banner{margin-top:2vh;text-align:center}
 #final .banner span{display:inline-block;background:linear-gradient(90deg,#a3e635,#10b981);color:#052e16;font-size:3.8vh;font-weight:900;border-radius:5vh;padding:1.6vh 3.4vw;box-shadow:0 0 3.4vh rgba(163,230,53,.4)}
-#survey{display:none;position:absolute;left:7vw;right:7vw;top:0;bottom:4vh;flex-direction:column;gap:1.4vh}
-#survey .head{display:flex;align-items:center;justify-content:space-between;gap:2vw;color:#fff;font-size:4.4vh;font-weight:bold}
-#survey .legend{flex:none;font-size:3vh;color:#cbd5e1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:4vh;padding:.8vh 1.8vw}
-#survey .legend .star{color:#a3e635;text-shadow:0 0 1.2vh rgba(163,230,53,.65)}
-#survey .row{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(18px);border-radius:3.4vh;display:flex;align-items:center;
-gap:2vw;padding:1.6vh 2vw;box-shadow:0 1.6vh 3.6vh rgba(2,6,23,.4),inset 0 1px 0 rgba(255,255,255,.16);min-height:0;animation:surveyIn .5s cubic-bezier(.22,1,.36,1) both}
-@keyframes surveyIn{from{opacity:0;transform:translateY(2.4vh) scale(.985)}to{opacity:1;transform:none}}
-#survey .q{width:27%;font-size:3.2vh;font-weight:bold;line-height:1.15}
-#survey .chips{flex:1;display:flex;flex-wrap:wrap;gap:1vh .8vw;align-content:center;justify-content:flex-end}
-#survey .chip{background:rgba(11,16,38,.62);color:#cbd5e1;border:1px solid rgba(255,255,255,.14);border-radius:3vh;padding:.9vh 1.4vw;font-size:3vh;font-weight:bold;white-space:nowrap}
-#survey .chip.me{background:linear-gradient(135deg,rgba(163,230,53,.92),rgba(16,185,129,.92));color:#052e16;border-color:rgba(236,252,203,.75);box-shadow:0 0 2.4vh rgba(163,230,53,.42)}
+/* Ankietowani (7.10): wszystkie odpowiedzi kazdego z 5 pytan musza
+   sie zmiescic w wierszu (5-6 odpowiedzi, takze dlugich, z ★ i
+   imionami). Szerszy ekran, nizsze pigulki, wezsza kolumna pytania,
+   a fitSurvey() w JS dodatkowo zmniejsza --sv, az zaden wiersz
+   nie wystaje poza swoja wysokosc. */
+#survey{display:none;position:absolute;left:3.5vw;right:3.5vw;top:0;bottom:1.5vh;flex-direction:column;gap:1vh;--sv:1}
+#survey .head{display:flex;align-items:center;justify-content:space-between;gap:2vw;color:#fff;font-size:3.7vh;font-weight:bold}
+#survey .legend{flex:none;font-size:2.4vh;color:#cbd5e1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:4vh;padding:.6vh 1.5vw}
+#survey .legend .star{color:#fbbf24;text-shadow:0 0 1.2vh rgba(251,191,36,.65)}
+#survey .row{flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(18px);border-radius:2.6vh;display:flex;align-items:center;
+gap:1.3vw;padding:.9vh 1.3vw;box-shadow:0 1.6vh 3.6vh rgba(2,6,23,.4),inset 0 1px 0 rgba(255,255,255,.16);min-height:0;overflow:hidden;animation:surveyIn .5s cubic-bezier(.22,1,.36,1) both}
+@keyframes surveyIn{from{opacity:0;transform:translateX(-2.5vw)}to{opacity:1;transform:none}}
+#survey .q{width:35%;flex:none;border-right:1px solid rgba(255,255,255,.18);padding-right:1.3vw;font-size:calc(2.75vh*var(--sv));font-weight:bold;line-height:1.12;overflow-wrap:break-word}
+#survey .chips{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:.7vh .55vw;align-content:center;justify-content:flex-start;max-height:100%}
+#survey .chip{background:rgba(11,16,38,.62);color:#cbd5e1;border:1px solid rgba(255,255,255,.14);border-radius:2.4vh;padding:.5vh .95vw;font-size:calc(2.45vh*var(--sv));line-height:1.12;font-weight:bold;white-space:normal;text-align:center;max-width:100%}
+#survey .chip.me{background:linear-gradient(135deg,#9bf685,#4ee0c5);color:#052e16;border-color:rgba(236,252,203,.75);box-shadow:0 0 2.4vh rgba(78,224,197,.42)}
 #duelinfo{display:none;position:absolute;inset:0;text-align:center}
 #duelinfo .title{font-size:11vh;font-weight:900;letter-spacing:.04em;line-height:1.05;margin-top:1vh}
 #duelinfo .title span{background:linear-gradient(180deg,#fff 0%,#fde047 55%,#f97316 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -200,6 +205,23 @@ padding:6vh 6vw;text-align:center;max-width:80vw}
 #waiting .logo .tv{color:#a3e635}
 #waiting .sub{font-size:3.4vh;color:#e2e8f0;font-weight:bold;margin-top:2vh}
 #waiting .hint{font-size:2.6vh;color:#cbd5e1;margin-top:3vh}
+
+/* Gorny pasek ankietowanych wg wzoru Bartka: lewa druzyna
+   niebieski gradient, prawa pomaranczowy lustrzanie, wyniki
+   w ciemnych boksach przy srodku, wystajaca zlota odznaka
+   FINAŁ miedzy nimi (liczby nigdy pod odznaka). */
+#topbar.surveybar{background:transparent;border:none;box-shadow:none;backdrop-filter:none;overflow:visible}
+#topbar.surveybar .team{border-radius:3.4vh;padding:0 1.4vw;box-shadow:0 1.6vh 3.6vh rgba(2,6,23,.45),inset 0 1px 0 rgba(255,255,255,.25)}
+#topbar.surveybar .team0{background:linear-gradient(90deg,rgba(30,64,175,.88),rgba(59,130,246,.38));border:1px solid rgba(147,197,253,.55)}
+#topbar.surveybar .team1{background:linear-gradient(270deg,rgba(194,65,12,.88),rgba(249,115,22,.38));border:1px solid rgba(253,186,116,.55)}
+#topbar.surveybar .team .score{background:rgba(2,6,23,.58);border-radius:2vh;padding:.3vh 1.1vw;min-width:5.2vw;text-align:center}
+#topbar.surveybar .team0 .score{border:2px solid rgba(96,165,250,.85)}
+#topbar.surveybar .team1 .score{border:2px solid rgba(251,146,60,.85)}
+#topbar.surveybar #pool{height:15vh;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2;
+background:linear-gradient(160deg,#f3d27a,#c8942d 55%,#8a5d10);border:2px solid #ffe08a;border-radius:3vh;
+box-shadow:0 1.8vh 4vh rgba(2,6,23,.55),0 0 3.4vh rgba(243,210,122,.45)}
+#topbar.surveybar #pool .mult{color:#5b3a05;letter-spacing:.24em}
+#topbar.surveybar #pool .val{color:#2e1d02;text-shadow:0 1px 0 rgba(255,224,138,.7)}
 </style>
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 </head>

@@ -23,7 +23,7 @@
  * tylko w przeglądarce telewizora.
  */
 var GAME_NAMESPACE = 'urn:x-cast:pl.familiada.tv';
-var RECEIVER_VERSION = 1;
+var RECEIVER_VERSION = 2;
 
 function createState() {
   return {
@@ -837,6 +837,31 @@ function renderFloor(s){
   box.innerHTML=html;
 }
 
+/* Ankietowani (7.10): zmniejszaj skale pigulek (--sv), az kazdy
+   wiersz z pytaniem i wszystkimi odpowiedziami zmiesci sie
+   w swojej wysokosci — zadna odpowiedz nie moze byc ucieta. */
+function fitSurvey(sv) {
+  if (!sv || !sv.querySelectorAll || !sv.style.setProperty) return;
+  var scale = 1;
+  sv.style.setProperty('--sv', '1');
+  function over() {
+    var rows = sv.querySelectorAll('.row');
+    for (var i = 0; i < rows.length; i++) {
+      var limit = rows[i].clientHeight -
+        (typeof window !== 'undefined' ? window.innerHeight * 0.018 : 0);
+      var ch = rows[i].querySelector('.chips');
+      var q = rows[i].querySelector('.q');
+      if (ch && ch.offsetHeight > limit + 1) return true;
+      if (q && q.offsetHeight > limit + 1) return true;
+    }
+    return false;
+  }
+  while (scale > 0.55 && over()) {
+    scale = Math.round((scale - 0.04) * 100) / 100;
+    sv.style.setProperty('--sv', String(scale));
+  }
+}
+
 function renderBoard(d) {
   d = d || {};
   fxSetMode(d.mode);
@@ -861,6 +886,8 @@ function renderBoard(d) {
   var showSurvey = isFinal && d.final && Array.isArray(d.final.survey);
   var poolVal = (isFinal && d.final) ? (d.final.total | 0) : (d.pool | 0);
   document.getElementById('pool').className = showSurvey ? 'finale' : '';
+  document.getElementById('topbar').className =
+    showSurvey ? 'surveybar' : '';
   if (showSurvey && !surveyWasShown) {
     surveyWasShown = true;
     animateFinalTotal(poolVal);
@@ -1020,6 +1047,7 @@ function renderBoard(d) {
   var sv = document.getElementById('survey');
   sv.innerHTML = sh;
   sv.style.display = showSurvey ? 'flex' : 'none';
+  if (showSurvey) fitSurvey(sv);
   var finalWon = d.phase === 'FINAL_END' && d.final && (d.final.total | 0) >= 200;
   if (finalWon) fxSetMode('fajerwerki');
   document.getElementById('status').textContent =
