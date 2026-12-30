@@ -407,6 +407,32 @@ var FXP=['#ffb7c5','#add8ff','#fff0aa','#bef2c8','#e6c8ff','#ffd6aa'];
 function fxSetMode(m){fxMode=m||'losowy';}
 var surveyWasShown=false;
 var hiddenFirstWas=false;
+/* 7.11: render przyrostowy — identyczny HTML nie przebudowuje DOM,
+   a komorki finalu juz pokazane nie odtwarzaja animacji wejscia.
+   Wczesniej kazda odpowiedz (i kazdy dzwiek fajerwerkow co ~3,75 s)
+   robila fin.innerHTML=... i obie tabele wczytywaly sie od nowa. */
+var htmlCache={};
+function setHtml(el,html){
+  if(!el)return false;
+  if(htmlCache[el.id]===html)return false;
+  htmlCache[el.id]=html;
+  el.innerHTML=html;
+  return true;
+}
+var finalSeenCells={};
+/* Porownanie HTML finalu bez roznic animacji (noanim/delay): sam
+   uplyw zegara zmienia tylko te atrybuty i nie moze przebudowac DOM. */
+function setFinalHtml(el,html){
+  if(!el)return false;
+  var norm=function(h){return h.replace(/cell noanim/g,'cell')
+    .replace(/animation-delay:[0-9]+ms/g,'animation-delay:X');};
+  if(htmlCache[el.id]!==undefined
+      && norm(htmlCache[el.id])===norm(html)){
+    htmlCache[el.id]=html;
+    return false;
+  }
+  return setHtml(el,html);
+}
 var finalTotalShown=0;
 function animateFinalTotalHead(target){
   var from=finalTotalShown;
@@ -976,11 +1002,10 @@ function renderBoard(d) {
     var names = Array.isArray(d.final.names) ? d.final.names : [];
     if (d.final.hiddenFirst) {
       fh = '<div class="head">FINAŁ — odpowiada ' + esc(names[1] || '') +
-        ' • <span id="finalTotal">' + (d.final.total | 0) +
-        '</span> pkt</div><div class="cols">';
+        ' • <span id="finalTotal"></span> pkt</div><div class="cols">';
     } else {
-      fh = '<div class="head">FINAŁ — <span id="finalTotal">' +
-        (d.final.total | 0) + '</span> / 200 pkt</div><div class="cols">';
+      fh = '<div class="head">FINAŁ — <span id="finalTotal"></span>' +
+        ' / 200 pkt</div><div class="cols">';
     }
     for (var p = 0; p < names.length; p++) {
       fh += '<div class="col"><div class="pname">' + esc(names[p]) + '</div>';
@@ -988,8 +1013,13 @@ function renderBoard(d) {
       for (var r = 0; r < 5; r++) {
         var c = (rows[r] && rows[r][p]) || {};
         if (c.text) {
-          fh += '<div class="cell" style="animation-delay:' +
-            ((p * 5 + r) * 60) + 'ms"><span class="txt">' +
+          var cellKey = p + '_' + r + '_' + c.text + '_' +
+            (c.points == null ? '' : (c.points | 0));
+          var seen = !!finalSeenCells[cellKey];
+          finalSeenCells[cellKey] = true;
+          fh += '<div class="cell' + (seen ? ' noanim' : '') +
+            '" style="animation-delay:' +
+            (seen ? 0 : (p * 5 + r) * 60) + 'ms"><span class="txt">' +
             esc(c.text) + '</span><span class="pts">' +
             (c.points == null ? '' : (c.points | 0)) + '</span></div>';
         } else {
@@ -1005,12 +1035,18 @@ function renderBoard(d) {
         ' Wygrana w finale!</span></div>';
     }
   }
+  if (!isFinal) finalSeenCells = {};
   var fin = document.getElementById('final');
-  fin.innerHTML = fh;
+  if (setFinalHtml(fin, fh)) {
+    var ftNow = document.getElementById('finalTotal');
+    if (ftNow) ftNow.textContent = finalTotalShown;
+  }
   fin.style.display = (isFinal && !showSurvey) ? 'block' : 'none';
   if (isFinal && d.final && !showSurvey) {
     if (d.final.hiddenFirst && !hiddenFirstWas) {
       finalTotalShown = d.final.total | 0;
+      var ftEl = document.getElementById('finalTotal');
+      if (ftEl) ftEl.textContent = finalTotalShown;
     } else {
       animateFinalTotalHead(d.final.total | 0);
     }
@@ -1045,14 +1081,14 @@ function renderBoard(d) {
     }
   }
   var sv = document.getElementById('survey');
-  sv.innerHTML = sh;
+  setHtml(sv, sh);
   sv.style.display = showSurvey ? 'flex' : 'none';
   if (showSurvey) fitSurvey(sv);
   var finalWon = d.phase === 'FINAL_END' && d.final && (d.final.total | 0) >= 200;
   if (finalWon) fxSetMode('fajerwerki');
   document.getElementById('status').textContent =
     (wait || roundEnd || showSurvey || duelInfo || d.phase === 'FINAL_PICK'
-      || isFloor) ? '' : (d.status || '');
+      || isFloor || finalWon) ? '' : (d.status || '');
   var timerEl = document.getElementById('timer');
   if (typeof d.timer === 'number' && d.timer >= 0) {
     timerEl.textContent = '⏱ ' + (d.timer | 0) + ' s';
@@ -1118,8 +1154,15 @@ function hideRenderError() {
   if (el) el.style.display = 'none';
 }
 
-function render(st) {
+var lastRenderSig = null;
+function render(st, force) {
   try {
+    if (!force && st.mode !== 'draw') {
+      var sig = st.mode + '|' + (st.hostName || '') + '|' +
+        JSON.stringify(st.board || null);
+      if (sig === lastRenderSig) return;
+      lastRenderSig = sig;
+    }
     var draw = document.getElementById('draw');
     var board = document.getElementById('board');
     var waiting = document.getElementById('waiting');
@@ -1201,12 +1244,14 @@ function startReceiver() {
     state: st,
     apply: function (msg) {
       var effect = applyMessage(st, msg);
-      render(st);
+      if (!msg || (msg.type !== 'sound' && msg.type !== 'ping')) {
+        render(st);
+      }
       return effect;
     }
   };
   requestAnimationFrame(fxFrame);
-  window.addEventListener('resize', function () { render(st); });
+  window.addEventListener('resize', function () { render(st, true); });
 
   // Podgląd w zwykłej przeglądarce: receiver.html?demo=1
   if (/[?&]demo=1/.test(window.location.search)) {
@@ -1250,7 +1295,12 @@ function startReceiver() {
           event.senderId, effect.reply);
       } catch (e) { /* tablet i tak ponowi hello */ }
     }
-    render(st);
+    // Dzwiek (np. petla fajerwerkow co ~3,75 s) i ping nie zmieniaja
+    // tablicy — bez renderu, inaczej tabele finalu migaja w kolko.
+    if (!event.data || (event.data.type !== 'sound'
+        && event.data.type !== 'ping')) {
+      render(st);
+    }
   });
   context.addEventListener(
     cast.framework.system.EventType.SENDER_CONNECTED, function () {
