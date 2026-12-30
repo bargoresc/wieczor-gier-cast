@@ -224,6 +224,104 @@ background:linear-gradient(160deg,#f3d27a,#c8942d 55%,#8a5d10);border:2px solid 
 box-shadow:0 1.8vh 4vh rgba(2,6,23,.55),0 0 3.4vh rgba(243,210,122,.45)}
 #topbar.surveybar #pool .mult{color:#5b3a05;letter-spacing:.24em}
 #topbar.surveybar #pool .val{color:#2e1d02;text-shadow:0 1px 0 rgba(255,224,138,.7)}
+
+/* ===== Surowy minimalizm 7.16 (akceptacja Bartka 30.12.2026) =====
+   Grafit #0e0f12, plaskie panele #17191e, linie #2a2d34, jeden
+   bursztynowy akcent #f0a832. Bez orbów, poswiat, gradientow,
+   pulsowania i konfetti. Spadajace znaki zapytania rysuje fxFrame. */
+body{background:#0e0f12}
+#board{background:#0e0f12;color:#f2f3f5}
+#board:before{display:none}
+#waiting{background:#0e0f12;color:#f2f3f5}
+#waiting .card,#wait .card{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none}
+#wait .logo,#waiting .logo{background:none;-webkit-background-clip:initial;color:#f2f3f5;text-shadow:none;animation:none}
+#wait .mode{background:#1d2026;border:1px solid #2a2d34;color:#9aa0aa;box-shadow:none}
+#wait .card .s1 .dot{background:#4a9e6e;box-shadow:none;animation:none}
+#topbar{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none}
+.team0 .dot{background:#4a7db5;box-shadow:none}
+.team1 .dot{background:#c97a35;box-shadow:none}
+.team0 .score,.team1 .score{color:#f2f3f5}
+.team.active .score{color:#f0a832}
+.avatar{background:#1d2026;border-color:#4a7db5;box-shadow:none}
+.avatar.t1{border-color:#c97a35;box-shadow:none}
+.team.active:after{background:#f0a832}
+#pool{background:#1d2026;border:1px solid #2a2d34;border-radius:1.2vh;box-shadow:none}
+#pool .mult{color:#9aa0aa}
+#pool .val{color:#f0a832}
+#pool.finale{background:#1d2026;border:1px solid #f0a832;box-shadow:none}
+#pool.finale .mult{color:#f0a832}
+#pool.finale .val{color:#f0a832}
+#answers{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none}
+.ans{background:#1f3d2c;border:1px solid #2e7d4f;border-radius:1.2vh;box-shadow:none}
+.ans .fill{display:none}
+.ans .num{background:#2e7d4f;color:#f2f3f5;border-radius:.9vh;box-shadow:none}
+.ans .pts{color:#f0a832}
+.ans.hidden{background:#1d2026;border:1px solid #2a2d34}
+.ans.hidden .num{background:#1d2026;color:#9aa0aa}
+.ans .lock{color:#9aa0aa}
+#strikes{color:#d64545;text-shadow:none}
+#strikes .off{color:rgba(214,69,69,.28)}
+#status{color:#9aa0aa}
+#timer{background:#17191e;border:1px solid #2a2d34;border-radius:1.2vh;box-shadow:none;color:#f2f3f5}
+#roundend .left,#roundend .answers,#roundend .sc{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none}
+#roundend .star{color:#f0a832;text-shadow:none;animation:none}
+#roundend .pill{background:#2e7d4f;color:#f2f3f5;box-shadow:none}
+#roundend .sc.win{border-color:#f0a832}
+#final .col{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none}
+#final .cell{background:#1d2026;border:1px solid #2a2d34;border-radius:1.1vh;box-shadow:none}
+#final .cell .pts{color:#f0a832}
+#final .banner{background:none;color:#f2f3f5;box-shadow:none;border-radius:1.2vh}
+#final .banner span{background:#2e7d4f;color:#f2f3f5;box-shadow:none;border-radius:1.2vh}
+#final .cell{animation-duration:.18s}
+#wait .card .s1{color:#9aa0aa}
+#finalpick .confetti{display:none}
+#finalpick .eyebrow{color:#f0a832;text-shadow:none;animation:none}
+#finalpick .title,#finalpick .title span{background:none;-webkit-background-clip:initial;color:#f2f3f5;text-shadow:none;animation:none}
+#finalpick .rule{background:#f0a832;box-shadow:none}
+#finalpick .ruleDot{background:#f0a832;box-shadow:none}
+#finalpick .pill{background:#17191e;border:1px solid #2a2d34;border-radius:1.2vh;box-shadow:none;backdrop-filter:none;animation:none}
+#survey .row{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none;animation-duration:.18s}
+#survey .legend{background:#1d2026;border:1px solid #2a2d34;border-radius:1vh;box-shadow:none}
+#survey .legend .star{color:#f0a832}
+#survey .chip{background:#1d2026;border:1px solid #2a2d34;color:#f2f3f5;border-radius:.9vh;box-shadow:none}
+#survey .chip.me{background:#1f3d2c;border:1px solid #2e7d4f;color:#8cdcaa}
+#duelinfo .title,#duelinfo .title span{background:none;-webkit-background-clip:initial;color:#f2f3f5;text-shadow:none;animation:none}
+#duelinfo .card{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none}
+#duelinfo .card.t0{border-top:.8vh solid #4a7db5}
+#duelinfo .card.t1{border-top:.8vh solid #c97a35}
+#duelinfo .card.win{background:#1f3d2c;border-color:#f0a832;box-shadow:none}
+#duelinfo .first{color:#f0a832}
+#duelinfo .vs{color:#f0a832;text-shadow:none}
+#duelinfo .bottom{color:#9aa0aa}
+#duelinfo .bottom.win{color:#f2f3f5}
+#floor .stars{display:none}
+#floor .ppill{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none}
+#floor .ppill .av{background:#1d2026;box-shadow:none}
+#floor .grid{grid-template-columns:repeat(4,1fr)}
+#floor .cell{border:1px solid #2a2d34;border-radius:1.2vh;box-shadow:none;color:#f2f3f5}
+#floor .cell.o0{background:#22344d}
+#floor .cell.o1{background:#4a2f1a}
+#floor .cell.o2{background:#1f3d2c}
+#floor .cell.o3{background:#352a4d}
+#floor .cell.atk{border:.45vh solid #f0a832;box-shadow:none;animation:none}
+#floor .cell.o0,#floor .cell.o1,#floor .cell.o2,#floor .cell.o3{border-color:#2a2d34}
+#floor .cell.atk{border-color:#f0a832}
+#floor .drawtitle{color:#f2f3f5;text-shadow:none}
+#floor .pcard{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none;backdrop-filter:none}
+#floor .pcard .clock.low{color:#d64545}
+#floor .word .pic{background:#17191e;border:1px solid #2a2d34;border-radius:1.4vh;box-shadow:none}
+#floor .word .cat{background:#1d2026;border:1px solid #2a2d34;color:#f0a832;border-radius:1vh;box-shadow:none}
+#floor .statuspill{background:#1d2026;border:1px solid #2a2d34;border-radius:1.1vh;box-shadow:none;color:#f2f3f5}
+#topbar.surveybar{background:#17191e;border:1px solid #2a2d34;box-shadow:none;backdrop-filter:none}
+#topbar.surveybar .team{background:none;box-shadow:none}
+#topbar.surveybar .team0{border-left:.8vh solid #4a7db5}
+#topbar.surveybar .team1{border-right:.8vh solid #c97a35}
+#topbar.surveybar .team .score{background:#1d2026;border:1px solid #2a2d34;color:#f2f3f5;box-shadow:none}
+#topbar.surveybar #pool{background:#1d2026;border:1px solid #f0a832;box-shadow:none}
+#topbar.surveybar #pool .mult{color:#f0a832}
+#topbar.surveybar #pool .val{color:#f0a832}
+#draw{inset:5vh 5vw;width:90vw;height:90vh;border-radius:1.4vh}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
 </head>

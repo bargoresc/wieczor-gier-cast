@@ -1632,7 +1632,7 @@ function animateFinalTotalHead(target){
   finalTotalShown=target;
   var start=performance.now();
   function step(now){
-    var t=Math.min((now-start)/700,1);
+    var t=Math.max(0,Math.min((now-start)/700,1));
     var eased=1-Math.pow(1-t,3);
     var el=document.getElementById('finalTotal');
     if(el)el.textContent=Math.round(from+(target-from)*eased);
@@ -1644,7 +1644,7 @@ function animateFinalTotal(target){
   var el=document.getElementById('poolVal');
   var start=performance.now();
   function step(now){
-    var t=Math.min((now-start)/850,1);
+    var t=Math.max(0,Math.min((now-start)/850,1));
     var eased=1-Math.pow(1-t,3);
     el.textContent=Math.round(eased*target);
     if(t<1)requestAnimationFrame(step);
@@ -1983,7 +1983,7 @@ function renderFloor(s){
     box.innerHTML='<div style="text-align:center;color:#fff;padding-top:14vh">'
       +'<div style="font-size:9vh;font-weight:900">🧩 THE FLOOR</div>'
       +'<div style="font-size:4vh;font-weight:bold;color:#6ee7b7;margin-top:3vh">● Czekamy na rozpoczęcie gry</div>'
-      +'<div style="font-size:3.4vh;color:#e2e8f0;margin-top:2vh">Wpisz czterech graczy na tablecie i losuj</div></div>';
+      +'<div style="font-size:3.4vh;color:#e2e8f0;margin-top:2vh">Wpisz graczy na tablecie i losuj pierwszego</div></div>';
     return;
   }
   var highlight=phase==='DRAW'?s.drawHighlight
@@ -2080,7 +2080,7 @@ function renderBoard(d) {
     ('Runda ' + (d.round | 0) + (d.multiplier > 1 ? ' ×' + d.multiplier : ''));
   var wait = d.phase === 'SETUP' && !isFloor;
   var roundEnd = d.phase === 'ROUND_END';
-  var duelInfo = d.phase === 'DUEL' && d.duel && (d.duel.stage | 0) < 2;
+  var duelInfo = d.phase === 'DUEL' && d.duel && (d.duel.stage | 0) !== 2;
   document.getElementById('topbar').style.display = (wait || isFloor) ? 'none' : 'flex';
   document.getElementById('wait').style.display = wait ? 'block' : 'none';
   if (wait) {
@@ -2466,3 +2466,93 @@ if (typeof module !== 'undefined' && module.exports) {
     FLOOR_IMAGE_FILES: FLOOR_IMAGE_FILES
   };
 }
+
+/* ===== Surowy minimalizm 7.16: spadajace znaki zapytania =====
+   We wszystkich stanach TV, za trescia; pozycja z czasu, wiec
+   animacja nie restartuje sie przy aktualizacjach stanu. */
+var FLOOR_COLORS=['#4a7db5','#c97a35','#4a9e6e','#8a6fc0'];
+function fxFrame(){
+  var cv=document.getElementById('fx');
+  if(cv){
+    cv.style.display='block';
+    if(cv.width!==window.innerWidth||cv.height!==window.innerHeight){
+      cv.width=window.innerWidth;cv.height=window.innerHeight;}
+    var g=cv.getContext('2d'),w=cv.width,h=cv.height;
+    var t=performance.now()/1000;
+    g.clearRect(0,0,w,h);
+    g.textAlign='center';
+    for(var i=0;i<28;i++){
+      var p=fxParts[i];
+      var y=fxFrac(p.y+t*0.016*p.s);
+      var x=p.x+Math.sin(t*0.7+p.p)*0.014;
+      var size=h*(0.035+p.z*0.055);
+      g.font='bold '+size+'px Arial';
+      g.fillStyle=i%4===0?'rgba(240,168,50,.18)':'rgba(190,196,205,.16)';
+      g.save();
+      g.translate(x*w,y*(h+size)-size/2);
+      g.rotate(Math.sin(t*0.9+p.p)*0.28);
+      g.fillText('?',0,size*0.35);
+      g.restore();
+    }
+  }
+  requestAnimationFrame(fxFrame);
+}
+function duelInfoHtml(d, teams) {
+  var duel = d.duel || {};
+  var stage = duel.stage | 0;
+  if (stage === 3) {
+    return '<div class="title"><span>RUNDA ' + (d.round | 0) +
+      '</span></div><div class="bottom">Kto pierwszy podniesie ' +
+      'rękę albo krzyknie imię?</div>';
+  }
+  var winner = (typeof duel.winnerTeam === 'number') ? duel.winnerTeam : -1;
+  var players = Array.isArray(duel.players) ? duel.players : ['', ''];
+  var cards = '';
+  for (var t = 0; t < 2; t++) {
+    var isWin = stage >= 1 && winner === t;
+    var isLose = stage >= 1 && winner >= 0 && winner !== t;
+    cards += '<div class="card t' + t + (isWin ? ' win' : '') +
+      (isLose ? ' lose' : '') + '"><div class="first">' +
+      (isWin ? '⚡ PIERWSZY!' : '') + '</div>' +
+      avatarHtml(teams[t], t, 'lg') +
+      '<div class="pname">' + esc(players[t] || '') + '</div>' +
+      '<div class="tname">' + esc(teamLabel(teams[t])) +
+      '</div></div>';
+    if (t === 0) cards += '<div class="vs">VS</div>';
+  }
+  var bottom = (stage >= 1 && winner >= 0)
+    ? '⚡ Pierwszy: ' + esc(players[winner] || '') +
+      ' — odpowiada jako pierwszy'
+    : 'Kto pierwszy naciśnie swoją połowę na tablecie, odpowiada jako pierwszy';
+  return '<div class="title"><span>POJEDYNEK</span></div>' +
+    '<div class="cards">' + cards + '</div>' +
+    '<div class="bottom' + (stage >= 1 ? ' win' : '') + '">' +
+    bottom + '</div>';
+}
+function floorPlayersBar(s,highlight){
+  var html='<div class="players">';
+  for(var p=0;p<floorCount(s);p++){
+    var pl=floorPlayer(s,p);
+    html+='<div class="ppill'+(pl.alive?'':' out')+'" style="border-top:.8vh solid '+FLOOR_COLORS[p]+(p===highlight?';border-color:#f0a832;border-top-color:'+FLOOR_COLORS[p]:'')+'">'
+      +'<div class="av" style="box-shadow:inset 0 0 0 .4vh '+FLOOR_COLORS[p]+'">'+esc(pl.avatar||'')+'</div>'
+      +'<div><div class="nm">'+esc(pl.name)+(pl.alive?'':' ✕')+'</div>'
+      +'<div class="ct" style="color:'+FLOOR_COLORS[p]+'">'+(pl.cells||0)+' pól</div></div></div>';
+  }
+  return html+'</div>';
+}
+function floorGridHtml716(s,cls){
+  var cols=s.cols||4, rows=s.rows||4;
+  var html='<div class="'+cls+'" style="grid-template-columns:repeat('+cols+',1fr);grid-template-rows:repeat('+rows+',1fr)">';
+  (s.cells||[]).forEach(function(cell,i){
+    var target=i===s.targetCell&&s.phase!=='CHOOSE'&&s.phase!=='DRAW';
+    var owner=cell.owner||0;
+    html+='<div class="cell o'+owner+((cell.attackable||target)?' atk':'')+'"'
+      +(cell.fill?' style="background:'+cell.fill+'"':'')+'>'
+      +'<div class="em">'+esc(cell.emoji||'')+'</div>'
+      +'<div class="nm">'+esc(cell.name||'')+'</div></div>';
+  });
+  return html+'</div>';
+}
+var FLOOR_TINTS=['rgba(34,52,77,','rgba(74,47,26,','rgba(31,61,44,','rgba(53,42,77,'];
+
+function floorGrid(s,cls){return floorGridHtml716(s,cls);}
