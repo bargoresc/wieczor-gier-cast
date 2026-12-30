@@ -320,39 +320,10 @@ var ERROR_SOUND_B64 =
   'jaLCQQR1AAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV' +
   'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV' +
   'VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==';
-var SOUND_DURATIONS = { 1: 0.55, 2: 0.99, 3: 0.35, 4: 0.5, 5: 3.75, 7: 3.75, 8: 2.9 };
+/* Typy 5/6/7 (dawne fajerwerki finalu) usuniete w 7.12: no-op. */
+var SOUND_DURATIONS = { 1: 0.55, 2: 0.99, 3: 0.35, 4: 0.5, 8: 2.9 };
 
 function hashNoise(n){var v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v);}
-function smoothNoise(t,freq){
-  var x=t*freq,i=Math.floor(x),f=x-i,u=f*f*(3-2*f);
-  var a=hashNoise(i)*2-1,b=hashNoise(i+1)*2-1;
-  return a+(b-a)*u;
-}
-function salvoSample(dt,seed){
-  if(dt<0||dt>1.5)return 0;
-  var thumpFreq=42+82*Math.exp(-dt*9);
-  var thump=0.85*Math.exp(-dt*5.2)*Math.sin(2*Math.PI*thumpFreq*dt);
-  var boom=0.55*Math.exp(-dt*6.5)*smoothNoise(dt+seed,140);
-  var rumble=0.30*Math.exp(-dt*2.6)*smoothNoise(dt+seed*2,55);
-  var crackle=0;
-  if(dt>0.12&&hashNoise(Math.floor((dt+seed)*41))>0.62){
-    crackle=0.20*Math.exp(-(dt-0.12)*2.8)*
-      (hashNoise(Math.floor((dt+seed)*2400))*2-1);
-  }
-  return thump+boom+rumble+crackle;
-}
-function fireworksSample(t,wrap){
-  // Same wybuchy (6.8), bez gwizdu rakiety; salwy w momentach
-  // blyskow wizualnych: cykl 1,25 s, wybuchy 0,425/0,75/1,2125 s.
-  var bursts=[0.425,0.75,1.2125];
-  var seeds=[3.7,9.1,17.3,27.9,41.3,53.9,67.1,79.7,91.3];
-  var v=0,k=0;
-  for(var cycle=0;cycle<3;cycle++)
-    for(var i=0;i<bursts.length;i++)
-      v+=0.72*salvoSample(t-cycle*1.25-bursts[i],seeds[k++]);
-  if(wrap)v+=0.72*salvoSample(t+3.75-2*1.25-bursts[2],seeds[8]);
-  return Math.max(-1,Math.min(1,v));
-}
 function toneSample(type, t) {
   var v = 0;
   if (type === 1) { // DING — dobra odpowiedź
@@ -362,8 +333,6 @@ function toneSample(type, t) {
                 0.15 * Math.sin(2 * Math.PI * 2637.0 * t));
   } else if (type === 2) { // BUZZ — MP3 z ERROR_SOUND_B64 (playSound)
     v = 0;
-  } else if (type === 5 || type === 7) { // FIREWORKS (6.8)
-    v = fireworksSample(t, type === 7);
   } else if (type === 3) { // SIGNAL
     var env3 = Math.min(1.0, t * 60.0) * Math.exp(-t * 7.0);
     v = env3 * 0.6 * Math.sin(2 * Math.PI * 1318.5 * t);
@@ -395,9 +364,11 @@ function toneSample(type, t) {
   return Math.max(-1, Math.min(1, v)) * 0.8;
 }
 
-/* Animowane tlo tablicy per tryb gry (6.1): snieg / fajerwerki /
-   pisanki / slonce i fale / konfetti i balony. Canvas za panelami
-   LED, efekty widoczne wokol tablicy, nie zaslaniaja tresci. */
+/* Animowane tlo tablicy per tryb gry (6.1): snieg / sylwestrowe
+   rozblysiki / pisanki / slonce i fale / konfetti i balony.
+   Canvas za panelami LED, efekty widoczne wokol tablicy, nie
+   zaslaniaja tresci. (Fajerwerki wygranej finalu usuniete w 7.12;
+   tlo trybu Sylwester zostaje.) */
 var fxMode='losowy';
 var fxParts=[];
 (function(){var seed=1234;function rnd(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;}
@@ -407,10 +378,6 @@ var FXP=['#ffb7c5','#add8ff','#fff0aa','#bef2c8','#e6c8ff','#ffd6aa'];
 function fxSetMode(m){fxMode=m||'losowy';}
 var surveyWasShown=false;
 var hiddenFirstWas=false;
-/* 7.11: render przyrostowy — identyczny HTML nie przebudowuje DOM,
-   a komorki finalu juz pokazane nie odtwarzaja animacji wejscia.
-   Wczesniej kazda odpowiedz (i kazdy dzwiek fajerwerkow co ~3,75 s)
-   robila fin.innerHTML=... i obie tabele wczytywaly sie od nowa. */
 var htmlCache={};
 function setHtml(el,html){
   if(!el)return false;
@@ -419,19 +386,115 @@ function setHtml(el,html){
   el.innerHTML=html;
   return true;
 }
-var finalSeenCells={};
-/* Porownanie HTML finalu bez roznic animacji (noanim/delay): sam
-   uplyw zegara zmienia tylko te atrybuty i nie moze przebudowac DOM. */
-function setFinalHtml(el,html){
-  if(!el)return false;
-  var norm=function(h){return h.replace(/cell noanim/g,'cell')
-    .replace(/animation-delay:[0-9]+ms/g,'animation-delay:X');};
-  if(htmlCache[el.id]!==undefined
-      && norm(htmlCache[el.id])===norm(html)){
-    htmlCache[el.id]=html;
-    return false;
+/* 7.12: prawdziwy render przyrostowy finalu. Struktura (naglowek,
+   kolumny, 5 komorek na gracza, baner) buduje sie RAZ przy wejsciu
+   w final; kolejne stany aktualizuja w miejscu tylko zmienione
+   komorki (textContent/className istniejacego wezla). Niezmieniona
+   komorka to ten sam wezel DOM, bez restartu animacji i bez zmiany
+   klasy/stylu; animuje sie tylko nowo ujawniona odpowiedz. */
+var finalDom = null;
+function finalCellSig(c) {
+  return c && c.text
+    ? String(c.text) + '|' + (c.points == null ? '' : (c.points | 0)) : '';
+}
+function setTextIfChanged(el, v) {
+  if (el && el.textContent !== v) el.textContent = v;
+}
+function buildFinalDom(fin, count) {
+  fin.innerHTML = '';
+  var head = document.createElement('div'); head.className = 'head';
+  var pre = document.createElement('span');
+  var total = document.createElement('span'); total.id = 'finalTotal';
+  total.textContent = String(finalTotalShown || 0);
+  var post = document.createElement('span');
+  head.appendChild(pre); head.appendChild(total); head.appendChild(post);
+  fin.appendChild(head);
+  var cols = document.createElement('div'); cols.className = 'cols';
+  fin.appendChild(cols);
+  var colList = [];
+  for (var p = 0; p < count; p++) {
+    var col = document.createElement('div'); col.className = 'col';
+    var pname = document.createElement('div'); pname.className = 'pname';
+    col.appendChild(pname);
+    var cells = [];
+    for (var r = 0; r < 5; r++) {
+      var cell = document.createElement('div');
+      cell.className = 'cell hidden';
+      var txt = document.createElement('span'); txt.className = 'txt';
+      var pts = document.createElement('span'); pts.className = 'pts';
+      cell.appendChild(txt); cell.appendChild(pts); col.appendChild(cell);
+      cells.push({ cell: cell, txt: txt, pts: pts, sig: null });
+    }
+    cols.appendChild(col);
+    colList.push({ pname: pname, cells: cells });
   }
-  return setHtml(el,html);
+  var banner = document.createElement('div'); banner.className = 'banner';
+  banner.style.display = 'none';
+  var bspan = document.createElement('span');
+  bspan.textContent = '🎉 200 punktów zdobytych! Wygrana w finale!';
+  banner.appendChild(bspan); fin.appendChild(banner);
+  return { headPre: pre, headTotal: total, headPost: post,
+           cols: colList, banner: banner, won: null };
+}
+function updateFinalCell(entry, c, delay, initial) {
+  var sig = finalCellSig(c);
+  if (entry.sig === sig) return false;
+  entry.sig = sig;
+  if (sig) {
+    entry.txt.textContent = String(c.text);
+    entry.pts.textContent = c.points == null ? '' : String(c.points | 0);
+    if (initial) {
+      entry.cell.style.animationDelay = delay + 'ms';
+      entry.cell.className = 'cell';
+    } else {
+      // Restart animacji tylko tej komorki: noanim + reflow + cell.
+      entry.cell.className = 'cell noanim';
+      void entry.cell.offsetWidth;
+      entry.cell.style.animationDelay = delay + 'ms';
+      entry.cell.className = 'cell';
+    }
+  } else {
+    entry.txt.textContent = '🔒';
+    entry.pts.textContent = '';
+    entry.cell.style.animationDelay = (initial ? delay : 0) + 'ms';
+    entry.cell.className = initial ? 'cell hidden' : 'cell hidden noanim';
+  }
+  return true;
+}
+function renderFinalTable(fin, d) {
+  var names = Array.isArray(d.final.names) ? d.final.names : [];
+  var initial = !finalDom || finalDom.cols.length !== names.length;
+  if (initial) finalDom = buildFinalDom(fin, names.length);
+  if (d.final.hiddenFirst) {
+    setTextIfChanged(finalDom.headPre,
+      'FINAŁ — odpowiada ' + (names[1] || '') + ' • ');
+    setTextIfChanged(finalDom.headPost, ' pkt');
+  } else {
+    setTextIfChanged(finalDom.headPre, 'FINAŁ — ');
+    setTextIfChanged(finalDom.headPost, ' / 200 pkt');
+  }
+  var rows = Array.isArray(d.final.rows) ? d.final.rows : [];
+  var newCount = 0;
+  for (var p = 0; p < names.length; p++) {
+    setTextIfChanged(finalDom.cols[p].pname,
+      String(names[p] == null ? '' : names[p]));
+    for (var r = 0; r < 5; r++) {
+      var c = (rows[r] && rows[r][p]) || {};
+      var entry = finalDom.cols[p].cells[r];
+      var changed = entry.sig !== finalCellSig(c);
+      var delay = initial ? (p * 5 + r) * 60
+        : (changed && c.text ? newCount * 60 : 0);
+      if (updateFinalCell(entry, c, delay, initial) && c.text) newCount++;
+    }
+  }
+  var won = d.phase === 'FINAL_END' && (d.final.total | 0) >= 200;
+  if (finalDom.won !== won) {
+    finalDom.won = won;
+    finalDom.banner.style.display = won ? '' : 'none';
+  }
+}
+function resetFinalTable(fin) {
+  if (finalDom) { finalDom = null; if (fin) fin.innerHTML = ''; }
 }
 var finalTotalShown=0;
 function animateFinalTotalHead(target){
@@ -585,58 +648,6 @@ function fxFrame(){
           g.fillStyle=FXC[p.c];g.globalAlpha=0.28+(i%4)*0.14;
           g.save();g.translate(x*w,y*h);g.rotate(Math.sin(t*1.8+p.p)*0.49);
           g.fillText('?',0,0);g.restore();}
-        g.globalAlpha=1;
-      }else if(fxMode==='fajerwerki'){
-        // Widowiskowe fajerwerki wygranej (6.7): rakiety i salwy
-        // iskier opadajacych grawitacyjnie, za panelami wynikow.
-        var FW=['#fbbf24','#a3e635','#38bdf8','#f472b6','#fff7d6','#a78bfa'];
-        function fwRand(n){var v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v);}
-        g.lineCap='round';
-        for(var sIdx=0;sIdx<3;sIdx++){
-          var cycle=1.25, local=t/cycle+sIdx*0.37;
-          var salvoNo=Math.floor(local), f=local-salvoNo;
-          var seed=salvoNo*131+sIdx*977+55;
-          var cx=w*(0.14+fwRand(seed)*0.72);
-          var cy=h*(0.13+fwRand(seed+1)*0.26);
-          var col=FW[Math.abs(salvoNo+sIdx*2)%FW.length];
-          if(f<0.34){
-            var rf=f/0.34, eased=1-(1-rf)*(1-rf);
-            var headY=h-20-eased*(h-20-cy);
-            for(var k=0;k<14;k++){
-              var kf=Math.max(0,rf-k*0.022), ke=1-(1-kf)*(1-kf);
-              var ty=h-20-ke*(h-20-cy);
-              g.globalAlpha=0.78*(1-k/14);g.fillStyle='#ffe6a0';
-              g.beginPath();g.arc(cx+Math.sin((t+k*0.03)*22)*(2+k*0.7),ty,
-                Math.max(0.6,3.4-k*0.16),0,6.283);g.fill();}
-            g.globalAlpha=0.95;g.fillStyle='#fffbe6';
-            g.beginPath();g.arc(cx,headY,4.2,0,6.283);g.fill();
-          }else{
-            var bt=(f-0.34)*cycle, life=1.05;
-            if(bt<=life){
-              if(bt<0.16){
-                var fr=26+bt*420, gr=g.createRadialGradient(cx,cy,0,cx,cy,fr);
-                gr.addColorStop(0,'rgba(255,247,214,'+(0.6*(1-bt/0.16))+')');
-                gr.addColorStop(1,'rgba(255,247,214,0)');
-                g.globalAlpha=1;g.fillStyle=gr;g.beginPath();
-                g.arc(cx,cy,fr,0,6.283);g.fill();}
-              for(var i2=0;i2<84;i2++){
-                var ang=fwRand(seed+i2*3)*6.283;
-                var speed=130+fwRand(seed+i2*3+1)*265;
-                var vx=Math.cos(ang)*speed, vy=Math.sin(ang)*speed-36;
-                var drag=0.85, sc=Math.min(w,h)/720;
-                function pos(tt){return [cx+vx*(1-Math.exp(-drag*tt))/drag*sc,
-                  cy+(vy*(1-Math.exp(-drag*tt))/drag+150*tt*tt)*sc];}
-                var pp=pos(bt), qq=pos(Math.max(0,bt-0.045));
-                var fade=1-bt/life;
-                var tw=bt>0.55?0.45+0.55*Math.abs(Math.sin(t*26+i2*2.39)):1;
-                g.globalAlpha=0.88*fade*tw;g.strokeStyle=col;
-                g.lineWidth=3.2*fade+0.8;g.beginPath();
-                g.moveTo(qq[0],qq[1]);g.lineTo(pp[0],pp[1]);g.stroke();
-                g.fillStyle=col;g.beginPath();
-                g.arc(pp[0],pp[1],2.3*fade+0.7,0,6.283);g.fill();}
-            }
-          }
-        }
         g.globalAlpha=1;
       }else if(fxMode==='ankietowani'){
         var SPK=['#fde047','#a3e635','#38bdf8','#fb923c','#f8fafc'];
@@ -995,51 +1006,16 @@ function renderBoard(d) {
       fp.style.display = 'none';
     }
   }
-  // Final: kolumny graczy, wiersze odslaniaja sie kolejno,
-  // zlote punkty, animowane liczenie sumy, baner wygranej.
-  var fh = '';
-  if (isFinal && d.final && !showSurvey) {
-    var names = Array.isArray(d.final.names) ? d.final.names : [];
-    if (d.final.hiddenFirst) {
-      fh = '<div class="head">FINAŁ — odpowiada ' + esc(names[1] || '') +
-        ' • <span id="finalTotal"></span> pkt</div><div class="cols">';
-    } else {
-      fh = '<div class="head">FINAŁ — <span id="finalTotal"></span>' +
-        ' / 200 pkt</div><div class="cols">';
-    }
-    for (var p = 0; p < names.length; p++) {
-      fh += '<div class="col"><div class="pname">' + esc(names[p]) + '</div>';
-      var rows = Array.isArray(d.final.rows) ? d.final.rows : [];
-      for (var r = 0; r < 5; r++) {
-        var c = (rows[r] && rows[r][p]) || {};
-        if (c.text) {
-          var cellKey = p + '_' + r + '_' + c.text + '_' +
-            (c.points == null ? '' : (c.points | 0));
-          var seen = !!finalSeenCells[cellKey];
-          finalSeenCells[cellKey] = true;
-          fh += '<div class="cell' + (seen ? ' noanim' : '') +
-            '" style="animation-delay:' +
-            (seen ? 0 : (p * 5 + r) * 60) + 'ms"><span class="txt">' +
-            esc(c.text) + '</span><span class="pts">' +
-            (c.points == null ? '' : (c.points | 0)) + '</span></div>';
-        } else {
-          fh += '<div class="cell hidden">🔒</div>';
-        }
-      }
-      fh += '</div>';
-    }
-    fh += '</div>';
-    if (d.phase === 'FINAL_END' && (d.final.total | 0) >= 200) {
-      fxSetMode('ankietowani');
-      fh += '<div class="banner"><span>🎉 200 punktów zdobytych!' +
-        ' Wygrana w finale!</span></div>';
-    }
-  }
-  if (!isFinal) finalSeenCells = {};
+  // Final: kolumny graczy renderowane przyrostowo (7.12) —
+  // struktura budowana raz, aktualizowana tylko zmieniona komorka;
+  // zlote punkty, animowane liczenie sumy, zielony baner wygranej
+  // (bez fajerwerkow).
   var fin = document.getElementById('final');
-  if (setFinalHtml(fin, fh)) {
-    var ftNow = document.getElementById('finalTotal');
-    if (ftNow) ftNow.textContent = finalTotalShown;
+  if (isFinal && d.final && !showSurvey) {
+    renderFinalTable(fin, d);
+  } else if (!isFinal) {
+    resetFinalTable(fin);
+    finalTotalShown = 0;
   }
   fin.style.display = (isFinal && !showSurvey) ? 'block' : 'none';
   if (isFinal && d.final && !showSurvey) {
@@ -1085,7 +1061,6 @@ function renderBoard(d) {
   sv.style.display = showSurvey ? 'flex' : 'none';
   if (showSurvey) fitSurvey(sv);
   var finalWon = d.phase === 'FINAL_END' && d.final && (d.final.total | 0) >= 200;
-  if (finalWon) fxSetMode('fajerwerki');
   document.getElementById('status').textContent =
     (wait || roundEnd || showSurvey || duelInfo || d.phase === 'FINAL_PICK'
       || isFloor || finalWon) ? '' : (d.status || '');
@@ -1194,16 +1169,9 @@ function render(st, force) {
 }
 
 var audioCtx = null;
-var fireworksSource = null;
-function stopFireworksSound() {
-  if (fireworksSource) {
-    try { fireworksSource.stop(); } catch (e) {}
-    fireworksSource = null;
-  }
-}
 function playSound(type, volumePercent) {
   try {
-    if (type === 6) { stopFireworksSound(); return; }
+    if (type === 5 || type === 6 || type === 7) return; // no-op (7.12)
     var vol = (typeof volumePercent === 'number')
       ? Math.max(0, Math.min(100, volumePercent)) : 100;
     if (vol <= 0) return;
@@ -1231,7 +1199,6 @@ function playSound(type, volumePercent) {
     gain.gain.value = vol / 100;
     src.connect(gain);
     gain.connect(audioCtx.destination);
-    if (type === 5 || type === 7) { stopFireworksSound(); fireworksSource = src; }
     src.start();
   } catch (e) { /* dźwięk nie może wywrócić tablicy */ }
 }
@@ -1295,8 +1262,8 @@ function startReceiver() {
           event.senderId, effect.reply);
       } catch (e) { /* tablet i tak ponowi hello */ }
     }
-    // Dzwiek (np. petla fajerwerkow co ~3,75 s) i ping nie zmieniaja
-    // tablicy — bez renderu, inaczej tabele finalu migaja w kolko.
+    // Dzwiek i ping nie zmieniaja tablicy — bez renderu, inaczej
+    // tabele finalu odswiezalyby sie bez potrzeby.
     if (!event.data || (event.data.type !== 'sound'
         && event.data.type !== 'ping')) {
       render(st);
@@ -1309,7 +1276,6 @@ function startReceiver() {
   context.addEventListener(
     cast.framework.system.EventType.SENDER_DISCONNECTED, function () {
       if (!context.getSenders().length) {
-        playSound(6);
         applyMessage(st, { type: 'bye' });
         render(st);
       }
