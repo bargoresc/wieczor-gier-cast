@@ -41,7 +41,7 @@ display:flex;align-items:center;color:#fff;padding:0 2vw;gap:1.6vw}
 .avatar{display:inline-flex;align-items:center;justify-content:center;width:9vh;height:9vh;border-radius:50%;flex:none;background:rgba(255,255,255,.13);border:.5vh solid #3b82f6;box-shadow:0 0 2.6vh rgba(59,130,246,.55),inset 0 1px 0 rgba(255,255,255,.35);font-size:5.2vh;line-height:1;vertical-align:middle}
 .avatar.t1{border-color:#f97316;box-shadow:0 0 2.6vh rgba(249,115,22,.55),inset 0 1px 0 rgba(255,255,255,.35)}
 .avatar.sm{width:6.8vh;height:6.8vh;font-size:4vh;border-width:.42vh}
-.avatar.lg{width:11vh;height:11vh;font-size:6.4vh}
+.avatar.lg{width:11vh;height:11vh;font-size:6.4vh}.avatar.xl{width:24vh;height:24vh;font-size:13vh}.avatar.vid{overflow:hidden;padding:0}.avatar.vid video{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .team .score{flex:none;font-size:5.6vh;font-weight:bold;margin-left:auto}
 .team.right .score{margin-left:0;margin-right:auto}
 .team.active:after{content:"";position:absolute;left:1vw;right:1vw;bottom:1vh;height:.9vh;border-radius:1vh;background:linear-gradient(90deg,#84cc16,#10b981)}
@@ -100,7 +100,7 @@ display:flex;justify-content:space-between;font-size:3.2vh;font-weight:bold}
 #roundend .sc.win{box-shadow:inset 0 -1vh 0 #a8d90e}
 #final{display:none;position:absolute;left:8vw;right:8vw;top:0;bottom:5vh}
 #final .head{text-align:center;color:#fff;font-size:5.4vh;font-weight:bold;margin-bottom:2.4vh}
-#final .cols{display:flex;gap:3vw;justify-content:center;height:calc(100% - 10vh)}
+#final .cols{display:flex;gap:3vw;justify-content:center;height:calc(100% - 20vh)}
 #final .col{flex:1;max-width:42vw;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(14px);border-radius:4vh;padding:2.6vh 1.8vw;
 display:flex;flex-direction:column;gap:1.4vh;box-shadow:0 1.6vh 3.6vh rgba(2,6,23,.5)}
 #final .col .pname{text-align:center;font-size:4.2vh;font-weight:bold;padding-bottom:1vh}
@@ -129,8 +129,8 @@ gap:1.4vw;padding:0 1.8vw;font-size:3.8vh;font-weight:bold}
 #final .cell{animation:surveyIn .45s cubic-bezier(.22,1,.36,1) both}
 #final .cell.noanim{animation:none}
 #final .cell .pts{color:#fbbf24;font-weight:900}
-#final .banner{margin-top:2vh;text-align:center}
-#final .banner span{display:inline-block;background:linear-gradient(90deg,#a3e635,#10b981);color:#052e16;font-size:3.8vh;font-weight:900;border-radius:5vh;padding:1.6vh 3.4vw;box-shadow:0 0 3.4vh rgba(163,230,53,.4)}
+#final .banner{margin-top:1.6vh;text-align:center}
+#final .banner span{display:inline-block;background:linear-gradient(90deg,#a3e635,#10b981);color:#052e16;font-size:3.4vh;font-weight:900;border-radius:5vh;padding:1.2vh 3vw;box-shadow:0 0 3.4vh rgba(163,230,53,.4)}
 /* Ankietowani (7.10): wszystkie odpowiedzi kazdego z 5 pytan musza
    sie zmiescic w wierszu (5-6 odpowiedzi, takze dlugich, z ★ i
    imionami). Szerszy ekran, nizsze pigulki, wezsza kolumna pytania,
@@ -183,7 +183,7 @@ gap:1.3vw;padding:.9vh 1.3vw;box-shadow:0 1.6vh 3.6vh rgba(2,6,23,.4),inset 0 1p
 #floor .cell .em{font-size:5.4vh;line-height:1.05}
 #floor .cell .nm{font-size:3.1vh;font-weight:bold;color:#fff}
 #floor .drawtitle{text-align:center;font-size:7vh;font-weight:900;color:#fbbf24;padding-top:2vh}
-#floor .duel{display:flex;gap:3vw;justify-content:center;align-items:center;padding:3.4vh 4vw 0}
+#floor .duel{display:flex;gap:3vw;justify-content:center;align-items:flex-start;padding:13vh 4vw 0}
 #floor .pcard{flex:1;max-width:27vw;border:2px solid;border-radius:4vh;padding:3.4vh 1.6vw;text-align:center}
 #floor .pcard .who{font-size:4.8vh;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden}
 #floor .pcard .tm{font-size:3vh;color:#cbd5e1;font-weight:bold;padding-top:.6vh}
